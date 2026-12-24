@@ -10,7 +10,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#070b14" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b14'/%3E%3Ccircle cx='32' cy='30' r='22' fill='none' stroke='%2395adc5' stroke-width='3'/%3E%3Ccircle cx='32' cy='29' r='16' fill='%23f29b5e'/%3E%3Crect x='22' y='54' width='20' height='4' rx='2' fill='%23eab668'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=5" />
+  <link rel="stylesheet" href="./style.css?v=6" />
 </head>
 <body>
   <main class="viewport-shell">
@@ -42,19 +42,11 @@
     <section class="arena-wrap">
       <div class="canvas-box" id="canvasBox">
         <canvas id="coreCanvas" aria-label="CORE / BREAK circular arena"></canvas>
-
-        <!-- Prominent Centered Start Action Module -->
-        <div class="start-overlay" id="startOverlay">
-          <button id="btnStartCore" class="btn-start-hero" type="button">
-            <span class="start-play-ico">▶</span>
-            <span id="txtStartCore">开始破核</span>
-          </button>
-          <div class="start-sub-hint" id="launchHint">点击立刻发射 · 或拖动底部橙板微调角度</div>
-        </div>
+        <div class="launch-hint" id="launchHint">拖动底部橙板瞄准 · 松手发射</div>
       </div>
     </section>
 
-    <!-- Symmetrical Bottom Control Dock (Buttons on Left & Right, Timer/Status Centered) -->
+    <!-- Symmetrical Bottom Control Dock (Left: Stage/Rank, Center: Timer, Right: Sound/Lang + Big Retry) -->
     <footer class="bottom-strip">
       <div class="side-actions left-actions" aria-label="Stage and leaderboard">
         <button id="btnStages" class="util-btn" type="button">
@@ -72,9 +64,12 @@
       </div>
 
       <div class="side-actions right-actions" aria-label="Quick controls">
-        <button id="btnRestart" class="util-btn icon-btn" type="button" title="重开" aria-label="重开">↻</button>
         <button id="btnSound" class="util-btn icon-btn" type="button" title="音效开关" aria-label="音效开关">🔊</button>
         <button id="btnLang" class="util-btn icon-btn" type="button" aria-label="Switch language">EN</button>
+        <button id="btnRestart" class="util-btn retry-hero-btn" type="button" title="重开一局" aria-label="重开一局">
+          <span class="retry-ico">↻</span>
+          <span id="txtRestartBtn">重开</span>
+        </button>
       </div>
     </footer>
   </main>
@@ -198,6 +193,6 @@
       window.CORE_BREAK_API_BASE = 'https://core-break-662767115249.us-east1.run.app';
     }
   </script>
-  <script type="module" src="./js/game.js?v=5"></script>
+  <script type="module" src="./js/game.js?v=6"></script>
 </body>
 </html>

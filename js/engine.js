@@ -14,7 +14,7 @@ import {
   PADDLE_Y,
   PADDLE_H,
   buildStageGrid,
-} from './stages.js?v=5';
+} from './stages.js?v=6';
 
 export const MAX_BALLS = 360;
 export const BALL_R = 3.9;

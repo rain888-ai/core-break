@@ -6,7 +6,7 @@
 import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=6';
 import { CoreBreakEngine } from './engine.js?v=6';
 import { CoreBreakRenderer } from './renderer.js?v=6';
-import { sound } from './audio.js?v=1';
+import { sound } from './audio.js?v=7';
 import { leaderboard } from './leaderboard.js?v=3';
 import { generateCorePoster } from './poster.js?v=1';
 import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=3';
@@ -126,6 +126,7 @@ class CoreBreakApp {
     const balls = this.engine.activeBalls;
     if (force || balls !== this.lastHudBalls) {
       this.lastHudBalls = balls;
+      sound.setSwarmIntensity(balls);
       const el = $('hudBalls');
       el.textContent = String(balls).padStart(3, '0');
       el.classList.toggle('warm', balls >= 10 && balls < 50);
@@ -148,11 +149,14 @@ class CoreBreakApp {
   }
 
   handleLaunch() {
+    sound.unlock();
     sound.playPaddle();
+    sound.startBgm();
     $('launchHint').classList.add('fade-out');
   }
 
   async handleFinish(summary) {
+    sound.stopBgm();
     if (summary.won) sound.playWin();
     else sound.playLose();
 
@@ -485,6 +489,7 @@ class CoreBreakApp {
   }
 
   restartStage() {
+    sound.stopBgm();
     $('resultModal').classList.add('hidden');
     $('stageModal').classList.add('hidden');
     $('boardModal').classList.add('hidden');
@@ -504,7 +509,7 @@ class CoreBreakApp {
   bindEvents() {
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.engine.finished || this.isPaused) return;
-      sound.ensureContext();
+      sound.unlock();
       this.isPointerDown = true;
       this.activePointerId = e.pointerId;
       try {
@@ -526,6 +531,7 @@ class CoreBreakApp {
       this.isPointerDown = false;
       this.activePointerId = null;
       if (!this.engine.launched && !this.engine.finished && !this.isPaused) {
+        sound.unlock();
         this.engine.launch();
       }
     };
@@ -548,7 +554,7 @@ class CoreBreakApp {
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keysHeld.right = true;
       if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter') {
         e.preventDefault();
-        sound.ensureContext();
+        sound.unlock();
         this.engine.launch();
       }
     });

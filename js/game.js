@@ -4,8 +4,8 @@
 // ============================================================================
 
 import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=1';
-import { CoreBreakEngine } from './engine.js?v=1';
-import { CoreBreakRenderer } from './renderer.js?v=1';
+import { CoreBreakEngine } from './engine.js?v=2';
+import { CoreBreakRenderer } from './renderer.js?v=2';
 import { sound } from './audio.js?v=1';
 import { leaderboard } from './leaderboard.js?v=1';
 import { generateCorePoster } from './poster.js?v=1';
@@ -405,10 +405,11 @@ class CoreBreakApp {
     this.refreshLiveTag();
 
     const modeBadge = data.mode === 'live' ? c.liveTag : c.localTag;
+    const shortDate = String(data.dateKey || '').slice(5);
     $('boardMeta').textContent =
       this.lang === 'zh'
-        ? `${modeBadge} · ${data.dateKey} · 今日 ${data.totalRuns || 0} 局 · 清零 ${data.totalClears || 0} 次`
-        : `${modeBadge} · ${data.dateKey} · ${data.totalRuns || 0} runs · ${data.totalClears || 0} clears`;
+        ? `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} 局 · 清零 ${data.totalClears || 0}`
+        : `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} runs · ${data.totalClears || 0} clears`;
 
     const meStrip = $('boardMeStrip');
     if (data.me && data.me.claimed && data.me.rank && tab !== 'local') {

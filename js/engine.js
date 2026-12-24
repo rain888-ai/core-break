@@ -424,10 +424,16 @@ export class CoreBreakEngine {
       if (dot < 0) {
         b.vx -= 2 * dot * nx;
         b.vy -= 2 * dot * ny;
-        // Subtle smart bevel on dead-center underside hits so shots deflect around the bar into the core!
-        if (ny > 0.7 && Math.abs(b.vx) < 75) {
-          const dir = b.x >= bar.x ? 1 : -1;
-          b.vx += dir * 115;
+        // Skate-bowl steel deflector on underside hits: glides balls along the concave inner ring around the bar into the brick core!
+        if (ny > 0.65) {
+          const spd = Math.hypot(b.vx, b.vy) || this.stage.baseSpeed;
+          if (Math.abs(b.vx) < spd * 0.78) {
+            const dir = b.x >= bar.x ? 1 : -1;
+            const outVx = dir * spd * 0.86;
+            const outVy = Math.sqrt(Math.max(400, spd * spd - outVx * outVx));
+            b.vx = outVx;
+            b.vy = outVy;
+          }
         }
         this.enforceMinVerticalAngle(b);
         this.cb.onWallHit?.(cx, cy, true);

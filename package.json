@@ -1,0 +1,14 @@
+{
+  "name": "core-break",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CORE / BREAK — Minimalist 3,379-Brick Circular Swarm Breakout + Live Global Speedrun Leaderboard",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.2.0"
+  }
+}

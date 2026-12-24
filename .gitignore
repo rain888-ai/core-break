@@ -1,0 +1,4 @@
+node_modules/
+firebase-applet-config.json
+.DS_Store
+*.log

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CORE / BREAK · 3,379 环形核心打砖块 | 极简暴走弹球</title>
+  <meta name="description" content="CORE / BREAK — 3,379 块微粒珊瑚核心环形打砖块！精准狙击金色闸门、触发 260 球满屏分裂狂拆，ASMR 音阶解压，实时全服速通排行榜点开即玩！" />
+  <meta property="og:title" content="CORE / BREAK · STAGE 12 (3,379 PIXEL CORE)" />
+  <meta property="og:description" content="精准钻进金色闸门，引爆 260 颗白球狂拆 3,379 块微粒核心！你能几分钟清零？" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#070b14" />
+  <link rel="stylesheet" href="./style.css?v=1" />
+</head>
+<body>
+  <main class="viewport-shell">
+    <!-- Minimalist Terminal Header (1:1 Reference Layout) -->
+    <header class="terminal-hud">
+      <button id="btnStageHeader" class="stage-title-btn" type="button" title="切换关卡">
+        <span class="brand-main">CORE / BREAK</span>
+        <span class="brand-sep">-</span>
+        <span class="stage-code" id="hudStageCode">STAGE 12</span>
+        <span class="stage-caret">▾</span>
+      </button>
+
+      <div class="metrics-row">
+        <div class="metric-left">
+          <span class="metric-key">CLEARED</span>
+          <span class="metric-val" id="hudCleared">0000</span>
+          <span class="metric-slash">/</span>
+          <span class="metric-total" id="hudTotal">3379</span>
+        </div>
+
+        <div class="metric-right">
+          <span class="metric-key">BALLS</span>
+          <span class="metric-val balls-val" id="hudBalls">001</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Full-Height Dark Canvas Arena -->
+    <section class="arena-wrap">
+      <div class="canvas-box" id="canvasBox">
+        <canvas id="coreCanvas" aria-label="CORE / BREAK circular arena"></canvas>
+        <div class="launch-hint" id="launchHint">拖动底部橙板瞄准金色闸门 · 松手发射</div>
+      </div>
+    </section>
+
+    <!-- Sleek Unobtrusive Bottom Utility Strip -->
+    <footer class="bottom-strip">
+      <div class="status-cluster">
+        <span class="timer-readout" id="hudTimer">00:00.0</span>
+        <span class="live-dot local" id="liveStatusTag">○ 连接中</span>
+      </div>
+
+      <nav class="util-actions" aria-label="Game controls">
+        <button id="btnStages" class="util-btn" type="button">
+          <span id="txtStagesBtn">选关</span>
+        </button>
+        <button id="btnLeaderboard" class="util-btn accent-btn" type="button">
+          <span>🏆</span>
+          <span id="txtRankBtn">排行</span>
+        </button>
+        <button id="btnRestart" class="util-btn icon-btn" type="button" title="重开" aria-label="重开">↻</button>
+        <button id="btnSound" class="util-btn icon-btn" type="button" title="音效开关" aria-label="音效开关">🔊</button>
+        <button id="btnLang" class="util-btn icon-btn" type="button" aria-label="Switch language">EN</button>
+      </nav>
+    </footer>
+  </main>
+
+  <!-- Stage Selector Modal -->
+  <div class="modal-backdrop hidden" id="stageModal" role="dialog" aria-modal="true" aria-labelledby="stageModalTitle">
+    <div class="modal-card stage-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="stageModalTitle">选择核心关卡</h2>
+          <p class="modal-sub">STAGE 12 为 3,379 块全服速通主榜关卡</p>
+        </div>
+        <button id="btnCloseStages" class="btn-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="stage-list" id="stageList"></div>
+    </div>
+  </div>
+
+  <!-- Result Modal (Live Carved Core Snapshot + Claim Name + X Share) -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <div class="modal-card result-card">
+      <div class="res-head">
+        <h2 id="resTitle">CORE SHATTERED · 核心清零!</h2>
+        <p class="modal-sub" id="resSub">STAGE 12 · 3,379 PIXEL CORE</p>
+      </div>
+
+      <div class="res-hero">
+        <div class="snap-card">
+          <img id="resSnapshotImg" src="" alt="Core shatter snapshot" />
+          <span class="snap-label">CORE MAP</span>
+        </div>
+
+        <div class="res-stats-col">
+          <div class="res-big-metric">
+            <span id="lblStatCleared">粉碎核心</span>
+            <strong id="resClearedVal">0000 / 3379</strong>
+          </div>
+
+          <div class="res-mini-grid">
+            <div class="mini-box">
+              <span id="lblStatTime">耗时</span>
+              <strong id="resTimeVal">00:00.0</strong>
+            </div>
+            <div class="mini-box">
+              <span id="lblStatPeakBalls">峰值球数</span>
+              <strong id="resBallsVal">001</strong>
+            </div>
+            <div class="mini-box wide-box">
+              <span id="lblStatProgress">清屏率</span>
+              <strong id="resPctVal">0.0%</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Play-First Claim-Later Nickname Registration (Stage 12 Ranked) -->
+      <div class="claim-box" id="resClaimBox">
+        <div class="claim-head">
+          <span id="lblClaimTitle">登记名字冲全服速通榜</span>
+          <span class="rank-chip" id="resRankChip">同步中...</span>
+        </div>
+        <div class="claim-form">
+          <input id="resClaimInput" type="text" maxlength="14" autocomplete="nickname" placeholder="输入昵称或 X ID（1-14字）" />
+          <button id="resClaimBtn" class="btn-primary" type="button">确认上榜</button>
+        </div>
+        <p class="claim-hint" id="resClaimHint"></p>
+      </div>
+
+      <!-- Side-by-Side X Share Buttons -->
+      <div class="x-row">
+        <button id="btnShareX" class="btn-x-solid" type="button">𝕏 晒图发 X</button>
+        <button id="btnCopyX" class="btn-x-outline" type="button">复制 X 文案</button>
+      </div>
+
+      <div class="res-foot-row">
+        <button id="btnPlayAgain" class="btn-restart-cta" type="button">再拆一次</button>
+        <button id="btnResBoard" class="btn-board-cta" type="button">全服排行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Global Leaderboard Modal -->
+  <div class="modal-backdrop hidden" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
+    <div class="modal-card board-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="boardTitle">CORE / BREAK 全服排行榜</h2>
+          <p class="modal-sub" id="boardMeta">● 实时全服 · STAGE 12 加载中...</p>
+        </div>
+        <button id="btnCloseBoard" class="btn-close" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="board-tabs" role="tablist">
+        <button class="board-tab active" data-tab="daily" id="tabDaily" type="button">今日榜</button>
+        <button class="board-tab" data-tab="all" id="tabAll" type="button">总榜</button>
+        <button class="board-tab" data-tab="speed" id="tabSpeed" type="button">清零速通</button>
+        <button class="board-tab" data-tab="local" id="tabLocal" type="button">本机</button>
+      </div>
+
+      <div class="me-strip hidden" id="boardMeStrip">
+        <div class="me-strip-meta">
+          <strong id="boardMeRank">--</strong>
+          <span id="boardMeGap">--</span>
+        </div>
+        <button id="btnBoardRename" class="btn-rename-sm" type="button">改名</button>
+      </div>
+
+      <div class="rename-row hidden" id="boardRenameBar">
+        <input id="boardRenameInput" type="text" maxlength="14" placeholder="输入新昵称（保留历史战绩）" />
+        <button id="boardRenameSave" class="btn-primary" type="button">保存</button>
+      </div>
+
+      <div class="board-list" id="boardList"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    if (location.hostname.endsWith('github.io')) {
+      window.CORE_BREAK_API_BASE = 'https://core-break-662767115249.us-east1.run.app';
+    }
+  </script>
+  <script type="module" src="./js/game.js?v=1"></script>
+</body>
+</html>

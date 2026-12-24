@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Assumed Data Model (all collections are exclusively managed server-side via Cloud Run firebase-admin SDK):
+// - Collection players/{clientId}: clientId (string <= 64), nickname (string <= 14), updatedAt (number)
+// - Collection run_sessions/{runId}: runId (string <= 64), clientId (string <= 64), startedAt (number), dateKey (string <= 10), status (string <= 16)
+// - Collection scores_all/{clientId}: clientId (string <= 64), nickname (string <= 14), claimed (bool), score (number), won (bool), cleared (number), timeMs (number), peakBalls (number), updatedAt (number)
+// - Collection scores_daily/{docId}: dateKey (string <= 10), clientId (string <= 64), nickname (string <= 14), claimed (bool), score (number), won (bool), cleared (number), timeMs (number), peakBalls (number), updatedAt (number)
+// - Collection daily_stats/{dateKey}: dateKey (string <= 10), runs (number), clears (number), updatedAt (number)
+//
+// Access Matrix:
+// - All collections: Client SDK get/list/create/update/delete DENIED (server-only via firebase-admin in server.js).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{clientId} {
+      allow read, write: if false;
+    }
+
+    match /run_sessions/{runId} {
+      allow read, write: if false;
+    }
+
+    match /scores_all/{clientId} {
+      allow read, write: if false;
+    }
+
+    match /scores_daily/{docId} {
+      allow read, write: if false;
+    }
+
+    match /daily_stats/{dateKey} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -3,13 +3,13 @@
 // 60 FPS Zero-Reflow HUD · Smooth 1:1 Touch/Mouse/Keyboard · Live Global Board · X Poster
 // ============================================================================
 
-import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=1';
-import { CoreBreakEngine } from './engine.js?v=2';
-import { CoreBreakRenderer } from './renderer.js?v=2';
+import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=3';
+import { CoreBreakEngine } from './engine.js?v=3';
+import { CoreBreakRenderer } from './renderer.js?v=3';
 import { sound } from './audio.js?v=1';
-import { leaderboard } from './leaderboard.js?v=1';
+import { leaderboard } from './leaderboard.js?v=3';
 import { generateCorePoster } from './poster.js?v=1';
-import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=1';
+import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 

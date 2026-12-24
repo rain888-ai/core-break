@@ -14,13 +14,13 @@ import {
   PADDLE_Y,
   PADDLE_H,
   buildStageGrid,
-} from './stages.js?v=1';
+} from './stages.js?v=3';
 
-export const MAX_BALLS = 260;
-export const BALL_R = 3.5;
+export const MAX_BALLS = 360;
+export const BALL_R = 3.9;
 export const TRAIL_LEN = 7;
 
-const MAX_STEP_DIST = 2.5; // CCD guarantee: never tunnels through 5px micro-bricks or thin steel ring
+const MAX_STEP_DIST = 2.6; // CCD guarantee: never tunnels through micro-bricks or thin steel ring
 
 export class CoreBreakEngine {
   constructor(stage, callbacks = {}) {
@@ -197,9 +197,10 @@ export class CoreBreakEngine {
       this.gateAngle = Math.PI * 0.5 + Math.sin(this.elapsedSec * this.stage.rotateSpeed * 3.2) * 0.42;
     }
 
-    // Dynamic speed boost slightly as final 15% remains for exhilarating finish
+    // Dynamic speed boost up to +25% as you tear through the core for blistering clearing pace
     const progress = this.cleared / Math.max(1, this.totalBricks);
-    const targetSpeed = this.stage.baseSpeed * (1 + progress * 0.16);
+    const targetSpeed = this.stage.baseSpeed * (1 + progress * 0.25);
+    const idleLimit = progress > 0.72 ? 0.9 : 2.2;
 
     // Substepped CCD loop so zero balls ever tunnel through bricks or walls
     const substeps = Math.max(1, Math.ceil((targetSpeed * dt) / MAX_STEP_DIST));
@@ -263,10 +264,10 @@ export class CoreBreakEngine {
         // 6. Bottom Coral Paddle Collision
         this.resolvePaddle(b, prevY);
 
-        // 7. Gentle anti-stuck steering if an inside ball orbits without hitting bricks
-        if (b.inside && b.idleSec > 3.6) {
+        // 7. Fast anti-stuck steering so final bricks melt away smoothly
+        if (b.inside && b.idleSec > idleLimit) {
           this.nudgeTowardRemainingBrick(b);
-          b.idleSec = 1.6;
+          b.idleSec = idleLimit * 0.4;
         }
 
         // 8. Lost Ball Below Floor
@@ -351,14 +352,14 @@ export class CoreBreakEngine {
       // Ball crossing INWARD through the golden gate!
       if (prevDist >= RING_R - 2 && dist < RING_R - 2 && b.gateCooldown <= 0) {
         b.inside = true;
-        b.gateCooldown = 0.45;
+        b.gateCooldown = 0.42;
         this.gateEntries++;
         this.gateFlash = 1;
         this.cb.onGateBoost?.(b.x, b.y);
-        // Reward skilled gate entry with a crisp +1 clone ball fanning cleanly upward!
-        if (this.activeBalls < MAX_BALLS) {
-          const baseAng = Math.atan2(b.vy, b.vx);
-          const offset = (this.gateEntries % 2 === 0 ? 1 : -1) * 0.24;
+        // Reward gate entry with +2 fanning clone balls for rapid swarm ramp-up!
+        const baseAng = Math.atan2(b.vy, b.vx);
+        for (const offset of [-0.24, 0.24]) {
+          if (this.activeBalls >= MAX_BALLS) break;
           this.spawnBall(
             b.x,
             b.y - 2,
@@ -445,6 +446,44 @@ export class CoreBreakEngine {
     }
   }
 
+  // Micro shockwave crater blast when shattering +5 or x2 power nodes — shreds clusters fast!
+  clearShockwaveCrater(centerRow, centerCol, radiusCells, ballSpeed) {
+    const g = this.grid;
+    const states = g.states;
+    const rCeil = Math.ceil(radiusCells);
+    const rSq = radiusCells * radiusCells;
+    const r0 = Math.max(0, centerRow - rCeil);
+    const r1 = Math.min(g.rows - 1, centerRow + rCeil);
+    const c0 = Math.max(0, centerCol - rCeil);
+    const c1 = Math.min(g.cols - 1, centerCol + rCeil);
+
+    for (let r = r0; r <= r1; r++) {
+      const dr = r - centerRow;
+      const rowOff = r * g.cols;
+      for (let c = c0; c <= c1; c++) {
+        const dc = c - centerCol;
+        if (dr * dr + dc * dc > rSq) continue;
+        const idx = rowOff + c;
+        const st = states[idx];
+        if (st === 0) continue;
+        states[idx] = 0;
+        this.cleared++;
+        const bx = g.gridX0 + (c + 0.5) * g.cell;
+        const by = g.gridY0 + (r + 0.5) * g.cell;
+        this.cb.onBrickBreak?.(r, c, idx, st, bx, by);
+        // Chain-detonate any caught power node inside the crater!
+        if (st === 2) {
+          this.triggerSplitBurst(bx, by, 4, ballSpeed);
+          this.cb.onPowerNode?.('split', bx, by, 4);
+        } else if (st === 3) {
+          const add = Math.min(64, Math.max(6, Math.min(this.activeBalls, MAX_BALLS - this.activeBalls)));
+          this.triggerSplitBurst(bx, by, add, ballSpeed);
+          this.cb.onPowerNode?.('double', bx, by, add);
+        }
+      }
+    }
+  }
+
   resolveBrickGrid(b) {
     const g = this.grid;
     const cMin = Math.max(0, Math.floor((b.x - BALL_R - g.gridX0) / g.cell));
@@ -481,7 +520,6 @@ export class CoreBreakEngine {
           b.idleSec = 0;
 
           if (!reflected) {
-            // Reflect once per substep along dominant penetration axis
             if (Math.abs(dx) > Math.abs(dy)) {
               b.vx = dx >= 0 ? Math.abs(b.vx) : -Math.abs(b.vx);
             } else {
@@ -495,13 +533,15 @@ export class CoreBreakEngine {
           const brickCy = by0 + g.cell * 0.5;
           this.cb.onBrickBreak?.(row, col, idx, st, brickCx, brickCy);
 
-          // Special glowing +3 Splitter Node (state=2) or x2 Multiplier Core (state=3)!
+          // Special glowing +4 Splitter Node (state=2) or true x2 Multiplier Core (state=3)!
           if (st === 2) {
-            this.triggerSplitBurst(brickCx, brickCy, 3, b.speed);
-            this.cb.onPowerNode?.('split', brickCx, brickCy, 3);
+            this.triggerSplitBurst(brickCx, brickCy, 4, b.speed);
+            this.clearShockwaveCrater(row, col, 1.5, b.speed);
+            this.cb.onPowerNode?.('split', brickCx, brickCy, 4);
           } else if (st === 3) {
-            const addCount = Math.min(28, Math.max(4, Math.min(this.activeBalls, MAX_BALLS - this.activeBalls)));
+            const addCount = Math.min(64, Math.max(6, Math.min(this.activeBalls, MAX_BALLS - this.activeBalls)));
             this.triggerSplitBurst(brickCx, brickCy, addCount, b.speed);
+            this.clearShockwaveCrater(row, col, 2.1, b.speed);
             this.cb.onPowerNode?.('double', brickCx, brickCy, addCount);
           }
 

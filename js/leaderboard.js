@@ -7,7 +7,7 @@ import {
   getBeijingDateKey,
   sanitizeNickname,
   computeCoreScore,
-} from './shared-validator.js?v=1';
+} from './shared-validator.js?v=3';
 
 const LS_CLIENT_ID = 'cb_client_id_v1';
 const LS_NICKNAME = 'cb_nickname_v1';

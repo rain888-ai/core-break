@@ -27,10 +27,10 @@ export const STAGES = [
     bottomCutOffset: 130,
     bumpers: [{ x: 220, y: RING_CY + 144, w: 112, h: 7 }],
     rotateSpeed: 0,
-    paddleW: 78,
-    baseSpeed: 425,
-    splitNodes: 26,
-    doubleNodes: 8,
+    paddleW: 82,
+    baseSpeed: 505,
+    splitNodes: 34,
+    doubleNodes: 22,
     palette: {
       top: [244, 134, 98],   // warm terracotta coral
       mid: [236, 162, 141],  // soft salmon peach
@@ -52,10 +52,10 @@ export const STAGES = [
     bottomCutOffset: 122,
     bumpers: [{ x: 220, y: RING_CY + 140, w: 86, h: 7 }],
     rotateSpeed: 0,
-    paddleW: 88,
-    baseSpeed: 410,
-    splitNodes: 16,
-    doubleNodes: 5,
+    paddleW: 90,
+    baseSpeed: 525,
+    splitNodes: 24,
+    doubleNodes: 14,
     palette: {
       top: [248, 152, 108],
       mid: [242, 182, 148],
@@ -80,10 +80,10 @@ export const STAGES = [
       { x: 220, y: RING_CY - 8, w: 8, h: 158 },
     ],
     rotateSpeed: 0,
-    paddleW: 80,
-    baseSpeed: 430,
-    splitNodes: 22,
-    doubleNodes: 7,
+    paddleW: 84,
+    baseSpeed: 550,
+    splitNodes: 34,
+    doubleNodes: 20,
     palette: {
       top: [240, 120, 128],
       mid: [235, 160, 154],
@@ -105,10 +105,10 @@ export const STAGES = [
     bottomCutOffset: 128,
     bumpers: [{ x: 220, y: RING_CY + 144, w: 106, h: 7 }],
     rotateSpeed: 0,
-    paddleW: 78,
-    baseSpeed: 435,
-    splitNodes: 24,
-    doubleNodes: 8,
+    paddleW: 82,
+    baseSpeed: 555,
+    splitNodes: 38,
+    doubleNodes: 22,
     palette: {
       top: [245, 148, 92],
       mid: [236, 178, 122],
@@ -130,10 +130,10 @@ export const STAGES = [
     bottomCutOffset: 120,
     bumpers: [{ x: 220, y: RING_CY + 138, w: 94, h: 7 }],
     rotateSpeed: 0.24, // gentle oscillating gate sweep!
-    paddleW: 82,
-    baseSpeed: 435,
-    splitNodes: 22,
-    doubleNodes: 8,
+    paddleW: 86,
+    baseSpeed: 555,
+    splitNodes: 36,
+    doubleNodes: 22,
     palette: {
       top: [238, 126, 108],
       mid: [224, 154, 152],
@@ -159,10 +159,10 @@ export const STAGES = [
       { x: 294, y: RING_CY + 24, w: 54, h: 6 },
     ],
     rotateSpeed: 0,
-    paddleW: 74,
-    baseSpeed: 445,
-    splitNodes: 30,
-    doubleNodes: 10,
+    paddleW: 80,
+    baseSpeed: 565,
+    splitNodes: 46,
+    doubleNodes: 26,
     palette: {
       top: [246, 118, 86],
       mid: [236, 152, 130],
@@ -362,11 +362,13 @@ export function buildStageGrid(stage) {
     }
   };
 
-  // Put ~40% of +3 splitter nodes in the lower entry layer so player gets explosive thrill quickly!
-  const lowerSplits = Math.ceil(stage.splitNodes * 0.45);
-  pickSpread(lowerActive, lowerSplits, 2, 5.5);
-  pickSpread(active, stage.splitNodes - lowerSplits, 2, 6.2);
-  pickSpread(deepActive, stage.doubleNodes, 3, 9.0);
+  // Put generous +5 splitters & early x2 multiplier cores in the lower breach zone for instant swarm euphoria!
+  const lowerSplits = Math.ceil(stage.splitNodes * 0.48);
+  const earlyDoubles = Math.ceil(stage.doubleNodes * 0.35);
+  pickSpread(lowerActive, earlyDoubles, 3, 6.2);
+  pickSpread(lowerActive, lowerSplits, 2, 4.4);
+  pickSpread(deepActive, stage.doubleNodes - earlyDoubles, 3, 5.8);
+  pickSpread(active, stage.splitNodes - lowerSplits, 2, 4.6);
 
   return {
     cols,
@@ -389,9 +391,9 @@ export const I18N = {
     restartBtn: '重开',
     stagesBtn: '选关',
     launchHint: '拖动底部橙板瞄准金色闸门 · 松手发射',
-    gateBoost: 'GATE +1',
-    splitTag: '+3 分裂!',
-    doubleTag: '×2 暴走!',
+    gateBoost: 'GATE +2',
+    splitTag: '+4 分裂!',
+    doubleTag: '×2 翻倍!',
     stageClearTitle: 'CORE SHATTERED · 核心清零!',
     stageFailTitle: 'SIGNAL LOST · 弹球耗尽',
     statCleared: '粉碎核心',
@@ -427,9 +429,9 @@ export const I18N = {
     restartBtn: 'RESET',
     stagesBtn: 'STAGES',
     launchHint: 'Drag paddle to aim at golden gate · Release to launch',
-    gateBoost: 'GATE +1',
-    splitTag: '+3 SPLIT!',
-    doubleTag: '×2 SWARM!',
+    gateBoost: 'GATE +2',
+    splitTag: '+4 SPLIT!',
+    doubleTag: '×2 DOUBLE!',
     stageClearTitle: 'CORE SHATTERED · 100% CLEARED!',
     stageFailTitle: 'SIGNAL LOST · ALL BALLS DROPPED',
     statCleared: 'CLEARED',

@@ -4,7 +4,7 @@
 // ============================================================================
 
 export const STAGE12_TOTAL_BRICKS = 3379;
-export const MAX_BALL_CAP = 260;
+export const MAX_BALL_CAP = 360;
 
 export function getBeijingDateKey(nowMs = Date.now()) {
   const bj = new Date(nowMs + 8 * 3600 * 1000);
@@ -89,8 +89,8 @@ export function verifyCoreRunPlausibility(payload, sessionRow, nowMs = Date.now(
   if (peakBalls < 1 || peakBalls > MAX_BALL_CAP) {
     return { ok: false, reason: '峰值球数超出物理上限' };
   }
-  // Even with maximum 260-ball swarm, clearing all 3,379 bricks physically takes >= 10s
-  if (won && timeMs < 10_000) {
+  // Even with maximum 360-ball swarm, clearing all 3,379 bricks physically takes >= 6s
+  if (won && timeMs < 6_000) {
     return { ok: false, reason: '清零耗时超出物理极限' };
   }
   if (sessionRow) {

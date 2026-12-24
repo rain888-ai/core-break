@@ -14,7 +14,7 @@ import {
   PADDLE_Y,
   PADDLE_H,
   buildStageGrid,
-} from './stages.js?v=3';
+} from './stages.js?v=4';
 
 export const MAX_BALLS = 360;
 export const BALL_R = 3.9;
@@ -572,7 +572,7 @@ export class CoreBreakEngine {
     const botY = PADDLE_Y + PADDLE_H * 0.5;
     if (b.y + BALL_R < topY || prevY - BALL_R > botY) return;
 
-    const halfW = this.paddleW * 0.5 + BALL_R * 0.6;
+    const halfW = this.paddleW * 0.5 + BALL_R * 1.1;
     const offset = b.x - this.paddleX;
     if (Math.abs(offset) > halfW) return;
 

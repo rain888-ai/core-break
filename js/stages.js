@@ -11,7 +11,7 @@ export const RING_R = 192;
 export const GATE_HALF_W = 15; // 30px golden chute opening at 6 o'clock
 export const GATE_CHUTE_DEPTH = 16;
 export const PADDLE_Y = 664;
-export const PADDLE_H = 11;
+export const PADDLE_H = 13;
 export const FLOOR_LINE_Y = 704;
 
 // Stage 12 is the signature default stage matching the 3,379-brick circular mosaic!
@@ -27,7 +27,7 @@ export const STAGES = [
     bottomCutOffset: 130,
     bumpers: [{ x: 220, y: RING_CY + 144, w: 112, h: 7 }],
     rotateSpeed: 0,
-    paddleW: 82,
+    paddleW: 136,
     baseSpeed: 505,
     splitNodes: 34,
     doubleNodes: 22,
@@ -52,7 +52,7 @@ export const STAGES = [
     bottomCutOffset: 122,
     bumpers: [{ x: 220, y: RING_CY + 140, w: 86, h: 7 }],
     rotateSpeed: 0,
-    paddleW: 90,
+    paddleW: 148,
     baseSpeed: 525,
     splitNodes: 24,
     doubleNodes: 14,
@@ -80,7 +80,7 @@ export const STAGES = [
       { x: 220, y: RING_CY - 8, w: 8, h: 158 },
     ],
     rotateSpeed: 0,
-    paddleW: 84,
+    paddleW: 138,
     baseSpeed: 550,
     splitNodes: 34,
     doubleNodes: 20,
@@ -105,7 +105,7 @@ export const STAGES = [
     bottomCutOffset: 128,
     bumpers: [{ x: 220, y: RING_CY + 144, w: 106, h: 7 }],
     rotateSpeed: 0,
-    paddleW: 82,
+    paddleW: 136,
     baseSpeed: 555,
     splitNodes: 38,
     doubleNodes: 22,
@@ -130,7 +130,7 @@ export const STAGES = [
     bottomCutOffset: 120,
     bumpers: [{ x: 220, y: RING_CY + 138, w: 94, h: 7 }],
     rotateSpeed: 0.24, // gentle oscillating gate sweep!
-    paddleW: 86,
+    paddleW: 142,
     baseSpeed: 555,
     splitNodes: 36,
     doubleNodes: 22,
@@ -159,7 +159,7 @@ export const STAGES = [
       { x: 294, y: RING_CY + 24, w: 54, h: 6 },
     ],
     rotateSpeed: 0,
-    paddleW: 80,
+    paddleW: 132,
     baseSpeed: 565,
     splitNodes: 46,
     doubleNodes: 26,

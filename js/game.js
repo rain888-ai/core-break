@@ -8,7 +8,7 @@ import { CoreBreakEngine } from './engine.js?v=9';
 import { CoreBreakRenderer } from './renderer.js?v=9';
 import { sound } from './audio.js?v=7';
 import { leaderboard } from './leaderboard.js?v=3';
-import { generateCorePoster } from './poster.js?v=3';
+import { generateCorePoster } from './poster.js?v=4';
 import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=3';
 
 const $ = (id) => document.getElementById(id);
@@ -311,7 +311,13 @@ class CoreBreakApp {
     const s = this.lastSummary || this.engine.getRunSummary();
     const timeStr = formatTimeMs(s.timeMs);
     const rank = this.lastSubmitRes?.dailyRank;
-    const url = 'https://rain888-ai.github.io/cb';
+    const host = window.location.hostname;
+    const url =
+      host.endsWith('.pages.dev') ||
+      host.endsWith('.vercel.app') ||
+      (!host.endsWith('.run.app') && !host.endsWith('github.io') && host !== 'localhost' && host !== '127.0.0.1')
+        ? window.location.origin
+        : 'https://rain888-ai.github.io/cb';
 
     if (this.lang === 'en') {
       const rankLine = rank ? `🏆 Ranked #${rank} globally today!\n` : '';

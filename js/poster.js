@@ -225,10 +225,17 @@ export async function generateCorePoster({
   );
 
   // 5. Footer Signature
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const footerDomain =
+    host.endsWith('.pages.dev') ||
+    host.endsWith('.vercel.app') ||
+    (!host.endsWith('.run.app') && !host.endsWith('github.io') && host !== 'localhost' && host !== '127.0.0.1')
+      ? host
+      : 'rain888-ai.github.io/cb';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#95adc5';
   ctx.font = '700 22px "JetBrains Mono", monospace';
-  ctx.fillText('rain888-ai.github.io/cb', 70, 1290);
+  ctx.fillText(footerDomain, 70, 1290);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#95adc5';

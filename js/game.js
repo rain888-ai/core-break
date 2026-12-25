@@ -3,15 +3,40 @@
 // 60 FPS Zero-Reflow HUD · Smooth 1:1 Touch/Mouse/Keyboard · Live Global Board · X Poster
 // ============================================================================
 
-import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=6';
-import { CoreBreakEngine } from './engine.js?v=6';
-import { CoreBreakRenderer } from './renderer.js?v=6';
+import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=9';
+import { CoreBreakEngine } from './engine.js?v=9';
+import { CoreBreakRenderer } from './renderer.js?v=9';
 import { sound } from './audio.js?v=7';
 import { leaderboard } from './leaderboard.js?v=3';
-import { generateCorePoster } from './poster.js?v=2';
+import { generateCorePoster } from './poster.js?v=3';
 import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=3';
 
 const $ = (id) => document.getElementById(id);
+
+const CROWN_SVG =
+  '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2Zm0-2L5 7l5 4 2-6 2 6 5-4 2 9H3Z"/></svg>';
+
+function getAvatarInitial(name) {
+  const clean = String(name || '').replace(/^@+/, '').trim();
+  if (!clean) return '?';
+  const ch = Array.from(clean)[0];
+  return ch.toUpperCase();
+}
+
+function getAvatarGradient(name) {
+  const palettes = [
+    'linear-gradient(145deg, #22d3ee, #0284c7)',
+    'linear-gradient(145deg, #ff8b4d, #e11d48)',
+    'linear-gradient(145deg, #34d399, #059669)',
+    'linear-gradient(145deg, #f7ca59, #d97706)',
+    'linear-gradient(145deg, #38bdf8, #1d4ed8)',
+    'linear-gradient(145deg, #fb7185, #ea580c)',
+  ];
+  let hash = 0;
+  const s = String(name || 'player');
+  for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+  return palettes[hash % palettes.length];
+}
 
 class CoreBreakApp {
   constructor() {
@@ -31,16 +56,16 @@ class CoreBreakApp {
       onWallHit: (_x, _y, isSteel) => sound.playWall(isSteel),
       onPaddleHit: (x, y) => {
         sound.playPaddle();
-        this.renderer.spawnSparks(x, y, '#ffb37d', 4, 80);
+        this.renderer.spawnSparks(x, y, this.currentStage.palette.paddleHi || '#ffd384', 4, 82);
       },
       onGateBoost: (x, y) => {
         sound.playGateBoost();
-        this.renderer.spawnPulse(x, y, '#eab668', 6, 36, 0.34);
+        this.renderer.spawnPulse(x, y, '#f7ca59', 6, 36, 0.34);
         this.renderer.spawnCallout(x, y - 16, this.t().gateBoost, '#fde047');
       },
       onPowerNode: (kind, x, y, added) => {
         sound.playPowerNode(kind);
-        const color = kind === 'double' ? '#38bdf8' : '#fde047';
+        const color = kind === 'double' ? '#22d3ee' : '#fde047';
         const label = kind === 'double' ? `×2 (+${added})` : this.t().splitTag;
         this.renderer.spawnPulse(x, y, color, 8, kind === 'double' ? 68 : 42, 0.42);
         this.renderer.spawnCallout(x, y - 10, label, color);
@@ -114,6 +139,15 @@ class CoreBreakApp {
   syncStageHeader() {
     $('hudStageCode').textContent = this.currentStage.code;
     $('hudTotal').textContent = String(this.engine.totalBricks).padStart(4, '0');
+    const sw = this.currentStage.palette.swatch || ['#ff5c4c', '#ffa44e', '#ffe09e'];
+    const gem = $('hudStageGem');
+    if (gem) {
+      gem.style.background = `linear-gradient(135deg, ${sw[0]}, ${sw[1]})`;
+    }
+    const bar = $('hudProgressFill');
+    if (bar) {
+      bar.style.background = `linear-gradient(90deg, ${sw[0]} 0%, ${sw[1]} 55%, ${sw[2]} 100%)`;
+    }
   }
 
   syncHud(force = false) {
@@ -121,6 +155,9 @@ class CoreBreakApp {
     if (force || cleared !== this.lastHudCleared) {
       this.lastHudCleared = cleared;
       $('hudCleared').textContent = String(cleared).padStart(4, '0');
+      const pct = Math.min(100, (cleared / Math.max(1, this.engine.totalBricks)) * 100);
+      const fill = $('hudProgressFill');
+      if (fill) fill.style.width = `${pct.toFixed(2)}%`;
     }
 
     const balls = this.engine.activeBalls;
@@ -336,7 +373,7 @@ class CoreBreakApp {
     this.showToast(this.t().copiedToast);
   }
 
-  // Stage Selector Drawer
+  // Stage Selector Drawer (with live 3-stop jewel palette swatch previews)
   openStagesModal() {
     this.isPaused = true;
     const c = this.t();
@@ -344,13 +381,17 @@ class CoreBreakApp {
     list.innerHTML = '';
 
     for (const st of STAGES) {
+      const sw = st.palette.swatch || ['#ff5c4c', '#ffa44e', '#ffe09e'];
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `stage-item${st.id === this.currentStage.id ? ' active' : ''}`;
       btn.innerHTML = `
-        <div>
-          <div class="stage-item-code">${st.code}</div>
-          <div class="stage-item-name">${this.lang === 'zh' ? st.nameZh : st.nameEn}</div>
+        <div class="stage-item-left">
+          <span class="stage-swatch" style="background:linear-gradient(145deg, ${sw[0]} 0%, ${sw[1]} 55%, ${sw[2]} 100%)"></span>
+          <div>
+            <div class="stage-item-code">${st.code}</div>
+            <div class="stage-item-name">${this.lang === 'zh' ? st.nameZh : st.nameEn}</div>
+          </div>
         </div>
         <span class="stage-item-badge${st.ranked ? ' ranked' : ''}">${st.ranked ? c.rankedTag : c.unrankedTag}</span>
       `;
@@ -376,7 +417,7 @@ class CoreBreakApp {
     this.restartStage();
   }
 
-  // Live Global Leaderboard Modal
+  // Hall-of-Fame Live Global Leaderboard Modal
   async openLeaderboard(tab = 'daily') {
     this.isPaused = true;
     this.activeBoardTab = tab;
@@ -398,9 +439,43 @@ class CoreBreakApp {
     });
   }
 
+  renderPodiumSlot(rank, row) {
+    const slot = document.createElement('div');
+    if (!row) {
+      slot.className = `podium-slot rank-${rank} empty`;
+      slot.innerHTML = `
+        <span class="podium-rank-tag">#${rank}</span>
+        <div class="podium-avatar">?</div>
+        <div class="podium-name">${this.lang === 'zh' ? '虚位以待' : 'OPEN SLOT'}</div>
+        <div class="podium-score">----</div>
+        <span class="podium-meta">${this.lang === 'zh' ? '等你冲榜' : 'CLAIM IT'}</span>
+      `;
+      return slot;
+    }
+
+    const pct = Math.min(100, (Number(row.cleared || 0) / 3379) * 100);
+    slot.className = `podium-slot rank-${rank}${row.isMe ? ' is-me' : ''}`;
+    slot.style.animationDelay = `${rank === 1 ? 0 : rank === 2 ? 0.05 : 0.09}s`;
+    const scoreMain = row.won ? formatTimeMs(row.timeMs) : String(row.cleared || 0);
+    const metaLabel = row.won ? '★ CLEAR' : `${pct.toFixed(1)}%`;
+
+    slot.innerHTML = `
+      ${rank === 1 ? `<div class="podium-crown">${CROWN_SVG}</div>` : ''}
+      <span class="podium-rank-tag">#${rank}</span>
+      <div class="podium-avatar">${this.escapeHtml(getAvatarInitial(row.name))}</div>
+      <div class="podium-name" title="${this.escapeHtml(row.name)}">${this.escapeHtml(row.name)}${row.isMe ? (this.lang === 'zh' ? ' · 我' : ' · YOU') : ''}</div>
+      <div class="podium-score">${scoreMain}</div>
+      <span class="podium-meta${row.won ? ' won' : ''}">${metaLabel}</span>
+    `;
+    return slot;
+  }
+
   async loadBoardTab(tab) {
+    const podiumEl = $('boardPodium');
     const listEl = $('boardList');
     const c = this.t();
+    podiumEl.classList.add('hidden');
+    podiumEl.innerHTML = '';
     listEl.innerHTML = `<div class="board-empty">${
       this.lang === 'zh' ? '同步全服数据中...' : 'Loading live ranks...'
     }</div>`;
@@ -416,8 +491,10 @@ class CoreBreakApp {
         : `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} runs · ${data.totalClears || 0} clears`;
 
     const meStrip = $('boardMeStrip');
+    const meBadge = $('boardMeBadge');
     if (data.me && data.me.claimed && data.me.rank && tab !== 'local') {
       meStrip.classList.remove('hidden');
+      if (meBadge) meBadge.textContent = `#${data.me.rank}`;
       $('boardMeRank').textContent =
         this.lang === 'zh'
           ? `第 ${data.me.rank} 名 · @${data.me.nickname}`
@@ -427,6 +504,7 @@ class CoreBreakApp {
         : `${data.me.cleared} / 3379 · PEAK ${String(data.me.peakBalls).padStart(3, '0')} BALLS`;
     } else if (leaderboard.getNickname() && tab !== 'local') {
       meStrip.classList.remove('hidden');
+      if (meBadge) meBadge.textContent = getAvatarInitial(leaderboard.getNickname());
       $('boardMeRank').textContent = `@${leaderboard.getNickname()}`;
       $('boardMeGap').textContent =
         this.lang === 'zh' ? '完成 STAGE 12 即可入榜' : 'Finish Stage 12 to enter ranks';
@@ -439,26 +517,62 @@ class CoreBreakApp {
       return;
     }
 
+    // 1. Render Olympic Top-3 Champion Podium (#2 Left, #1 Elevated Center, #3 Right)
+    const top1 = data.rows[0] || null;
+    const top2 = data.rows[1] || null;
+    const top3 = data.rows[2] || null;
+    podiumEl.innerHTML = '';
+    podiumEl.appendChild(this.renderPodiumSlot(2, top2));
+    podiumEl.appendChild(this.renderPodiumSlot(1, top1));
+    podiumEl.appendChild(this.renderPodiumSlot(3, top3));
+    podiumEl.classList.remove('hidden');
+
+    // 2. Render Rank #4+ with Monogram Avatar Badges & Inline Clear Progress Bars
     listEl.innerHTML = '';
-    data.rows.forEach((row) => {
+    const restRows = data.rows.slice(3);
+    if (restRows.length === 0) {
+      const invite = document.createElement('div');
+      invite.className = 'board-empty';
+      invite.style.padding = '16px 12px';
+      const hasOpenPodium = data.rows.length < 3;
+      invite.textContent =
+        this.lang === 'zh'
+          ? hasOpenPodium
+            ? '前三甲还有空位 · 甩链接给好友一起来抢榜！'
+            : '前三甲已就位 · 甩链接给好友一起来卷全服榜！'
+          : hasOpenPodium
+            ? 'Open podium spots left · Challenge friends to claim Top 3!'
+            : 'Top 3 podium is live · Share with friends to fill the hall!';
+      listEl.appendChild(invite);
+      return;
+    }
+
+    restRows.forEach((row, idx) => {
       const el = document.createElement('div');
       el.className = `board-row${row.isMe ? ' is-me' : ''}`;
-      const rankClass = row.rank <= 3 ? ` top-${row.rank}` : '';
-      const rankTxt = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
-      const pct = ((Number(row.cleared || 0) / 3379) * 100).toFixed(1);
+      el.style.animationDelay = `${Math.min(idx * 0.03, 0.25)}s`;
+
+      const pct = Math.min(100, (Number(row.cleared || 0) / 3379) * 100);
       const sub = row.won
         ? `★ 100% CLEAR · PEAK ${String(row.peakBalls || 1).padStart(3, '0')} BALLS`
-        : `${pct}% · PEAK ${String(row.peakBalls || 1).padStart(3, '0')} BALLS · ${formatTimeMs(row.timeMs)}`;
+        : `${pct.toFixed(1)}% · PEAK ${String(row.peakBalls || 1).padStart(3, '0')} BALLS · ${formatTimeMs(row.timeMs)}`;
 
       el.innerHTML = `
-        <div class="rank-num${rankClass}">${rankTxt}</div>
+        <div class="rank-num">#${row.rank}</div>
+        <div class="row-avatar" style="background:${getAvatarGradient(row.name)}">${this.escapeHtml(getAvatarInitial(row.name))}</div>
         <div class="row-main">
-          <div class="row-name">${this.escapeHtml(row.name)}${row.isMe ? ' (我)' : ''}</div>
+          <div class="row-name-line">
+            <span class="row-name">${this.escapeHtml(row.name)}</span>
+            ${row.isMe ? `<span class="me-pill">${this.lang === 'zh' ? '我' : 'YOU'}</span>` : ''}
+          </div>
+          <div class="row-bar-track">
+            <div class="row-bar-fill${row.won ? ' won' : ''}" style="width:${pct.toFixed(1)}%"></div>
+          </div>
           <div class="row-sub">${this.escapeHtml(sub)}</div>
         </div>
         <div class="row-right">
-          <strong>${row.won ? formatTimeMs(row.timeMs) : `${row.cleared}`}</strong>
-          <span>${row.won ? 'CLEAR' : '/ 3379'}</span>
+          <strong class="${row.won ? 'won' : ''}">${row.won ? formatTimeMs(row.timeMs) : `${row.cleared}`}</strong>
+          <span class="${row.won ? 'won' : ''}">${row.won ? 'CLEAR' : '/ 3379'}</span>
         </div>
       `;
       listEl.appendChild(el);

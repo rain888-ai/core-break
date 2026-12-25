@@ -9,59 +9,67 @@
   <meta property="og:url" content="https://rain888-ai.github.io/cb" />
   <meta property="og:title" content="CORE / BREAK · 3,379 块微粒核心打砖块" />
   <meta property="og:description" content="精准钻进金色闸门，引爆 360 颗白球满屏狂拆 3,379 块核心！60帧零广告，你能几分钟清零？" />
-  <meta property="og:image" content="https://rain888-ai.github.io/core-break/og-card.png?v=1" />
+  <meta property="og:image" content="https://rain888-ai.github.io/core-break/og-card.png?v=2" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="CORE / BREAK · 3,379 块微粒核心打砖块" />
   <meta name="twitter:description" content="精准钻进金色闸门，引爆 360 颗白球满屏狂拆 3,379 块核心！60帧零广告，实时全服榜点开即玩" />
-  <meta name="twitter:image" content="https://rain888-ai.github.io/core-break/og-card.png?v=1" />
-  <meta name="theme-color" content="#070b14" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b14'/%3E%3Ccircle cx='32' cy='30' r='22' fill='none' stroke='%2395adc5' stroke-width='3'/%3E%3Ccircle cx='32' cy='29' r='16' fill='%23f29b5e'/%3E%3Crect x='22' y='54' width='20' height='4' rx='2' fill='%23eab668'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=6" />
+  <meta name="twitter:image" content="https://rain888-ai.github.io/core-break/og-card.png?v=2" />
+  <meta name="theme-color" content="#071324" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071324'/%3E%3Ccircle cx='32' cy='30' r='22' fill='none' stroke='%23a6d2ee' stroke-width='3'/%3E%3Ccircle cx='32' cy='29' r='16' fill='%23ff9658'/%3E%3Crect x='22' y='54' width='20' height='4' rx='2' fill='%23f7ca59'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css?v=9" />
 </head>
 <body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
   <main class="viewport-shell">
-    <!-- Minimalist Terminal Header (1:1 Reference Layout) -->
+    <!-- Refined Solar-Obsidian Terminal HUD -->
     <header class="terminal-hud">
       <button id="btnStageHeader" class="stage-title-btn" type="button" title="切换关卡">
+        <span class="stage-gem" id="hudStageGem" aria-hidden="true"></span>
         <span class="brand-main">CORE / BREAK</span>
-        <span class="brand-sep">-</span>
+        <span class="brand-sep">·</span>
         <span class="stage-code" id="hudStageCode">STAGE 12</span>
         <span class="stage-caret">▾</span>
       </button>
 
-      <div class="metrics-row">
-        <div class="metric-left">
-          <span class="metric-key">CLEARED</span>
-          <span class="metric-val" id="hudCleared">0000</span>
-          <span class="metric-slash">/</span>
-          <span class="metric-total" id="hudTotal">3379</span>
-        </div>
+      <div class="metrics-bar">
+        <div class="metrics-row">
+          <div class="metric-left">
+            <span class="metric-key">CLEARED</span>
+            <span class="metric-val" id="hudCleared">0000</span>
+            <span class="metric-slash">/</span>
+            <span class="metric-total" id="hudTotal">3379</span>
+          </div>
 
-        <div class="metric-right">
-          <span class="metric-key">BALLS</span>
-          <span class="metric-val balls-val" id="hudBalls">001</span>
+          <div class="metric-right">
+            <span class="metric-key">BALLS</span>
+            <span class="metric-val balls-val" id="hudBalls">001</span>
+          </div>
+        </div>
+        <div class="hud-progress-track" aria-hidden="true">
+          <div class="hud-progress-fill" id="hudProgressFill"></div>
         </div>
       </div>
     </header>
 
-    <!-- Full-Height Dark Canvas Arena -->
+    <!-- Full-Height Atmospheric Canvas Arena -->
     <section class="arena-wrap">
       <div class="canvas-box" id="canvasBox">
         <canvas id="coreCanvas" aria-label="CORE / BREAK circular arena"></canvas>
-        <div class="launch-hint" id="launchHint">拖动底部橙板瞄准 · 松手发射</div>
+        <div class="launch-hint" id="launchHint">拖动底部金橙板瞄准 · 松手发射</div>
       </div>
     </section>
 
-    <!-- Symmetrical Bottom Control Dock (Left: Stage/Rank, Center: Timer, Right: Sound/Lang + Big Retry) -->
+    <!-- Symmetrical Glass Bottom Control Dock -->
     <footer class="bottom-strip">
       <div class="side-actions left-actions" aria-label="Stage and leaderboard">
         <button id="btnStages" class="util-btn" type="button">
           <span id="txtStagesBtn">选关</span>
         </button>
         <button id="btnLeaderboard" class="util-btn accent-btn" type="button">
-          <span>🏆</span>
+          <span class="btn-trophy" aria-hidden="true">🏆</span>
           <span id="txtRankBtn">排行</span>
         </button>
       </div>
@@ -159,13 +167,24 @@
     </div>
   </div>
 
-  <!-- Live Global Leaderboard Modal -->
+  <!-- Hall-of-Fame Live Global Leaderboard Modal -->
   <div class="modal-backdrop hidden" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
     <div class="modal-card board-card">
-      <div class="modal-head">
-        <div>
-          <h2 id="boardTitle">CORE / BREAK 全服排行榜</h2>
-          <p class="modal-sub" id="boardMeta">● 实时全服 · STAGE 12 加载中...</p>
+      <div class="board-spotlight" aria-hidden="true"></div>
+
+      <div class="modal-head board-head">
+        <div class="board-title-wrap">
+          <div class="board-emblem" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v1A3.5 3.5 0 0 0 6.5 12H7M17 6h2.5A1.5 1.5 0 0 1 21 7.5v1A3.5 3.5 0 0 1 17.5 12H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 14v4m-4 2h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <h2 id="boardTitle">CORE / BREAK 全服排行榜</h2>
+            <p class="modal-sub" id="boardMeta">● 实时全服 · STAGE 12 加载中...</p>
+          </div>
         </div>
         <button id="btnCloseBoard" class="btn-close" type="button" aria-label="Close">✕</button>
       </div>
@@ -178,9 +197,12 @@
       </div>
 
       <div class="me-strip hidden" id="boardMeStrip">
-        <div class="me-strip-meta">
-          <strong id="boardMeRank">--</strong>
-          <span id="boardMeGap">--</span>
+        <div class="me-strip-left">
+          <span class="me-badge" id="boardMeBadge">ME</span>
+          <div class="me-strip-meta">
+            <strong id="boardMeRank">--</strong>
+            <span id="boardMeGap">--</span>
+          </div>
         </div>
         <button id="btnBoardRename" class="btn-rename-sm" type="button">改名</button>
       </div>
@@ -190,7 +212,12 @@
         <button id="boardRenameSave" class="btn-primary" type="button">保存</button>
       </div>
 
-      <div class="board-list" id="boardList"></div>
+      <div class="board-scroll" id="boardScroll">
+        <!-- Elevated Top-3 Champion Podium -->
+        <div class="podium-grid hidden" id="boardPodium"></div>
+        <!-- Rank #4+ Detailed List -->
+        <div class="board-list" id="boardList"></div>
+      </div>
     </div>
   </div>
 
@@ -201,6 +228,6 @@
       window.CORE_BREAK_API_BASE = 'https://core-break-662767115249.us-east1.run.app';
     }
   </script>
-  <script type="module" src="./js/game.js?v=8"></script>
+  <script type="module" src="./js/game.js?v=9"></script>
 </body>
 </html>

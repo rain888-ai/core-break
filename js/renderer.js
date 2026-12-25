@@ -1,6 +1,6 @@
 // ============================================================================
-// 《CORE / BREAK》 — 60 FPS Dirty-Brick Offscreen Canvas Renderer
-// 1x drawImage for all 3,379 bricks · Ring-buffer comet trails · Zero GC · Minimalist Dark Aesthetic
+// 《CORE / BREAK》 — 60 FPS Atmospheric Obsidian-Sapphire & Molten-Gold Renderer
+// Pre-rendered offscreen sky/astrolabe cache · Tactile bevelled micro-bricks · Zero GC
 // ============================================================================
 
 import {
@@ -15,18 +15,45 @@ import {
   PADDLE_H,
   FLOOR_LINE_Y,
   sampleBrickColor,
-} from './stages.js?v=6';
-import { MAX_BALLS, BALL_R, TRAIL_LEN } from './engine.js?v=6';
+} from './stages.js?v=9';
+import { MAX_BALLS, BALL_R, TRAIL_LEN } from './engine.js?v=9';
 
 const MAX_SPARKS = 180;
 const MAX_PULSES = 24;
 const MAX_CALLOUTS = 14;
+
+// Deterministic celestial starlight dust outside the core chamber
+const STAR_DUST = (() => {
+  let seed = 99912;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const list = [];
+  for (let i = 0; i < 52; i++) {
+    const x = 14 + rand() * (WORLD_W - 28);
+    const y = 14 + rand() * (FLOOR_LINE_Y - 38);
+    if (Math.hypot(x - RING_CX, y - RING_CY) < RING_R + 18) continue;
+    list.push({
+      x,
+      y,
+      r: 0.65 + rand() * 1.15,
+      a: 0.09 + rand() * 0.28,
+      warm: rand() > 0.55,
+    });
+  }
+  return list;
+})();
 
 export class CoreBreakRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    // Offscreen atmospheric sky/astrolabe cache (rendered ONCE per stage/resize = 0 FPS tax!)
+    this.bgCanvas = document.createElement('canvas');
+    this.bgCtx = this.bgCanvas.getContext('2d', { alpha: false });
 
     // Offscreen dirty-brick cache: drawn ONCE per stage, clearRect on each brick hit!
     this.brickCanvas = document.createElement('canvas');
@@ -53,8 +80,13 @@ export class CoreBreakRenderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(WORLD_W * this.dpr);
     this.canvas.height = Math.round(WORLD_H * this.dpr);
+    this.bgCanvas.width = this.canvas.width;
+    this.bgCanvas.height = this.canvas.height;
     this.brickCanvas.width = this.canvas.width;
     this.brickCanvas.height = this.canvas.height;
+    if (this.stage) {
+      this.redrawBackgroundCache();
+    }
     if (this.grid && this.stage) {
       this.redrawEntireBrickLayer();
     }
@@ -64,7 +96,104 @@ export class CoreBreakRenderer {
     this.stage = stage;
     this.grid = grid;
     this.clearFx();
+    this.redrawBackgroundCache();
     this.redrawEntireBrickLayer();
+  }
+
+  // Pre-render deep sapphire-obsidian horizon sky, stage aura, astrolabe ring halo & starlight
+  redrawBackgroundCache() {
+    const bctx = this.bgCtx;
+    const dpr = this.dpr;
+    const pal = this.stage.palette;
+
+    bctx.save();
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 1. Rich Midnight Sapphire-Teal Horizon Gradient
+    const sky = bctx.createLinearGradient(0, 0, 0, WORLD_H);
+    sky.addColorStop(0.0, '#050d18');
+    sky.addColorStop(0.38, '#0a192c');
+    sky.addColorStop(0.76, '#0f233b');
+    sky.addColorStop(1.0, '#07111e');
+    bctx.fillStyle = sky;
+    bctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 2. Stage-tinted Luminous Ambient Aura behind the Core Reactor
+    const auraA = bctx.createRadialGradient(RING_CX, RING_CY - 16, 24, RING_CX, RING_CY, RING_R + 135);
+    auraA.addColorStop(0, pal.ambientA || 'rgba(255, 138, 76, 0.14)');
+    auraA.addColorStop(0.55, pal.ambientB || 'rgba(56, 189, 248, 0.08)');
+    auraA.addColorStop(1, 'rgba(5, 13, 24, 0)');
+    bctx.fillStyle = auraA;
+    bctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Subtle warm horizon lift around the paddle lane
+    const floorGlow = bctx.createRadialGradient(RING_CX, FLOOR_LINE_Y + 6, 12, RING_CX, FLOOR_LINE_Y, 210);
+    floorGlow.addColorStop(0, 'rgba(247, 202, 89, 0.09)');
+    floorGlow.addColorStop(0.6, 'rgba(56, 189, 248, 0.04)');
+    floorGlow.addColorStop(1, 'rgba(7, 17, 30, 0)');
+    bctx.fillStyle = floorGlow;
+    bctx.fillRect(0, FLOOR_LINE_Y - 140, WORLD_W, 180);
+
+    // 3. Delicate Distant Starlight Motes
+    for (let i = 0; i < STAR_DUST.length; i++) {
+      const s = STAR_DUST[i];
+      bctx.fillStyle = s.warm
+        ? `rgba(255, 232, 198, ${s.a})`
+        : `rgba(192, 228, 255, ${s.a})`;
+      bctx.beginPath();
+      bctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      bctx.fill();
+    }
+
+    // 4. Precision Architectural Astrolabe Halo around Containment Ring
+    bctx.strokeStyle = 'rgba(176, 214, 242, 0.075)';
+    bctx.lineWidth = 1;
+    bctx.beginPath();
+    bctx.arc(RING_CX, RING_CY, RING_R + 13, 0, Math.PI * 2);
+    bctx.stroke();
+
+    bctx.save();
+    bctx.setLineDash([2, 10]);
+    bctx.strokeStyle = 'rgba(176, 214, 242, 0.09)';
+    bctx.beginPath();
+    bctx.arc(RING_CX, RING_CY, RING_R + 25, -Math.PI * 0.92, Math.PI * 0.42);
+    bctx.stroke();
+    bctx.restore();
+
+    // 12 fine compass degree ticks on the outer orbital halo
+    bctx.strokeStyle = 'rgba(190, 224, 248, 0.14)';
+    bctx.lineWidth = 1;
+    for (let k = 0; k < 12; k++) {
+      if (k === 3) continue; // keep 6 o'clock golden chute clean
+      const ang = (k / 12) * Math.PI * 2;
+      const c = Math.cos(ang);
+      const s = Math.sin(ang);
+      const r0 = RING_R + 8;
+      const r1 = RING_R + (k % 3 === 0 ? 17 : 13);
+      bctx.beginPath();
+      bctx.moveTo(RING_CX + c * r0, RING_CY + s * r0);
+      bctx.lineTo(RING_CX + c * r1, RING_CY + s * r1);
+      bctx.stroke();
+    }
+
+    // 5. Deep Recessed Obsidian Core Chamber Basin (gives carved craters dramatic 3D contrast!)
+    const basin = bctx.createRadialGradient(RING_CX, RING_CY - 22, 18, RING_CX, RING_CY, RING_R);
+    basin.addColorStop(0, 'rgba(6, 15, 28, 0.72)');
+    basin.addColorStop(0.75, 'rgba(4, 10, 20, 0.88)');
+    basin.addColorStop(1, 'rgba(3, 8, 16, 0.95)');
+    bctx.fillStyle = basin;
+    bctx.beginPath();
+    bctx.arc(RING_CX, RING_CY, RING_R - 1, 0, Math.PI * 2);
+    bctx.fill();
+
+    // Soft top rim light inside chamber
+    bctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    bctx.lineWidth = 1.2;
+    bctx.beginPath();
+    bctx.arc(RING_CX, RING_CY, RING_R - 4, -Math.PI * 0.85, -Math.PI * 0.15);
+    bctx.stroke();
+
+    bctx.restore();
   }
 
   redrawEntireBrickLayer() {
@@ -77,11 +206,12 @@ export class CoreBreakRenderer {
     bctx.clearRect(0, 0, WORLD_W, WORLD_H);
 
     const cell = g.cell;
-    const gap = Math.max(0.75, cell * 0.16);
+    const gap = Math.max(0.75, cell * 0.15);
     const drawS = cell - gap;
     const halfGap = gap * 0.5;
     const denomR = Math.max(1, g.rows - 1);
     const denomC = Math.max(1, g.cols - 1);
+    const hiH = Math.max(0.65, drawS * 0.22);
 
     for (let row = 0; row < g.rows; row++) {
       const y = g.gridY0 + row * cell + halfGap;
@@ -94,13 +224,17 @@ export class CoreBreakRenderer {
         const x = g.gridX0 + col * cell + halfGap;
 
         if (st === 2) {
-          bctx.fillStyle = '#fbbf24'; // amber gold +3 splitter
+          bctx.fillStyle = '#fde047'; // luminous solar gold +4 splitter
         } else if (st === 3) {
-          bctx.fillStyle = '#38bdf8'; // ice cyan x2 multiplier core
+          bctx.fillStyle = '#22d3ee'; // electric aqua x2 doubler
         } else {
           bctx.fillStyle = sampleBrickColor(pal, normY, col / denomC);
         }
         bctx.fillRect(x, y, drawS, drawS);
+
+        // Subtle precision enamel top specular edge (rendered ONCE per stage!)
+        bctx.fillStyle = 'rgba(255, 255, 255, 0.20)';
+        bctx.fillRect(x, y, drawS, hiH);
       }
     }
   }
@@ -120,10 +254,10 @@ export class CoreBreakRenderer {
       state === 2
         ? '#fde047'
         : state === 3
-          ? '#7dd3fc'
+          ? '#67e8f9'
           : sampleBrickColor(this.stage.palette, normY, 0.5);
     const sparkCount = state > 1 ? 10 : this.activeSparks > 110 ? 1 : 2;
-    this.spawnSparks(cx, cy, color, sparkCount, state > 1 ? 165 : 95);
+    this.spawnSparks(cx, cy, color, sparkCount, state > 1 ? 170 : 98);
   }
 
   spawnSparks(x, y, color, count, maxSpd) {
@@ -138,7 +272,7 @@ export class CoreBreakRenderer {
       p.y = y;
       p.vx = Math.cos(ang) * spd;
       p.vy = Math.sin(ang) * spd;
-      p.size = 1.8 + Math.random() * 2.0;
+      p.size = 1.8 + Math.random() * 2.1;
       p.color = color;
       p.life = 0;
       p.maxLife = 0.22 + Math.random() * 0.22;
@@ -174,7 +308,7 @@ export class CoreBreakRenderer {
       f.text = text;
       f.color = color;
       f.life = 0;
-      f.maxLife = 0.75;
+      f.maxLife = 0.78;
       this.activeCallouts++;
       break;
     }
@@ -257,9 +391,8 @@ export class CoreBreakRenderer {
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // 1. Deep Midnight Slate Void Backdrop (exact match to reference)
-    ctx.fillStyle = '#070b14';
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    // 1. Single-pass Blit of Rich Pre-rendered Sapphire-Obsidian Backdrop + Astrolabe Halo
+    ctx.drawImage(this.bgCanvas, 0, 0, WORLD_W, WORLD_H);
 
     // Micro screen shake on x2 / clear bursts
     if (this.shakeTime > 0) {
@@ -270,16 +403,16 @@ export class CoreBreakRenderer {
     // 2. Single-pass Blit of ALL Remaining Bricks (up to 3,379 bricks in 1 drawImage!)
     ctx.drawImage(this.brickCanvas, 0, 0, WORLD_W, WORLD_H);
 
-    // 3. Subtle Breathing Shimmer on Unbroken +3 (gold) & x2 (cyan) Power Nodes
+    // 3. Breathing Jewel Shimmer on Unbroken +4 (solar gold) & x2 (aqua) Power Nodes
     this.drawPowerNodeGlows(ctx, engine);
 
-    // 4. Ice-Blue Circular Containment Ring & Golden 6-o'clock Chute Gate
+    // 4. Brushed Platinum-Ice Containment Ring & Molten Gold 6-o'clock Chute Gate
     this.drawContainmentRing(ctx, engine, pal);
 
-    // 5. Internal Segmented Metallic Steel Bumper Bar(s)
+    // 5. Machined Titanium Steel Bumper Bar(s)
     this.drawBumpers(ctx, engine.stage.bumpers);
 
-    // 6. Subtle Dotted Aim Trajectory Before Opening Launch
+    // 6. Luminous Dotted Aim Trajectory Before Opening Launch
     if (!engine.launched && !engine.finished) {
       this.drawLaunchAim(ctx, engine);
     }
@@ -289,13 +422,13 @@ export class CoreBreakRenderer {
       this.drawFx(ctx);
     }
 
-    // 8. Pure-White Glowing Balls & Tapered Comet Trails
+    // 8. Pure-White Luminous Balls & Tapered Comet Trails
     this.drawBalls(ctx, engine);
 
-    // 9. Beveled Coral-Orange Bottom Paddle + Horizon Floor Line
+    // 9. Sculpted Molten Gold-Coral Paddle + Live Floor Horizon Reflection
     this.drawPaddleAndFloor(ctx, engine, pal);
 
-    // 10. Crisp Minimal Floating Callouts (+3 / x2 / GATE +1)
+    // 10. Crisp Minimal Floating Callouts (+4 / x2 / GATE +2)
     if (this.activeCallouts > 0) {
       this.drawCallouts(ctx);
     }
@@ -323,21 +456,28 @@ export class CoreBreakRenderer {
       const cy = g.gridY0 + (row + 0.5) * cell;
 
       if (st === 2) {
-        // Warm amber +3 splitter beacon
-        ctx.fillStyle = `rgba(253, 224, 71, ${0.22 + 0.25 * pulse})`;
+        // Radiant solar-gold +4 splitter beacon
+        ctx.fillStyle = `rgba(253, 224, 71, ${0.24 + 0.26 * pulse})`;
         ctx.beginPath();
-        ctx.arc(cx, cy, cell * (0.95 + 0.25 * pulse), 0, Math.PI * 2);
+        ctx.arc(cx, cy, cell * (1.02 + 0.25 * pulse), 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#fffbeb';
         ctx.fillRect(cx - cell * 0.26, cy - cell * 0.26, cell * 0.52, cell * 0.52);
       } else if (st === 3) {
-        // Luminous ice-cyan x2 multiplier core
-        ctx.fillStyle = `rgba(56, 189, 248, ${0.28 + 0.3 * pulse})`;
+        // Electric aqua x2 multiplier diamond beacon
+        ctx.fillStyle = `rgba(34, 211, 238, ${0.3 + 0.3 * pulse})`;
         ctx.beginPath();
-        ctx.arc(cx, cy, cell * (1.2 + 0.3 * pulse), 0, Math.PI * 2);
+        ctx.arc(cx, cy, cell * (1.28 + 0.3 * pulse), 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillRect(cx - cell * 0.32, cy - cell * 0.32, cell * 0.64, cell * 0.64);
+        ctx.fillStyle = '#ecfeff';
+        const d = cell * 0.44;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - d);
+        ctx.lineTo(cx + d, cy);
+        ctx.lineTo(cx, cy + d);
+        ctx.lineTo(cx - d, cy);
+        ctx.closePath();
+        ctx.fill();
       }
     }
     ctx.restore();
@@ -347,23 +487,30 @@ export class CoreBreakRenderer {
     const ga = engine.gateAngle;
     const halfA = engine.getGateHalfAngle();
 
-    // Subtle soft atmospheric ring sheen
     ctx.save();
+    // Soft atmospheric outer glow
     ctx.beginPath();
     ctx.arc(RING_CX, RING_CY, RING_R, ga + halfA, ga + Math.PI * 2 - halfA);
-    ctx.strokeStyle = 'rgba(149, 173, 197, 0.22)';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(166, 210, 238, 0.18)';
+    ctx.lineWidth = 8;
     ctx.stroke();
 
-    // Main crisp ice-blue steel containment ring
+    // Brushed platinum-ice containment ring
     ctx.beginPath();
     ctx.arc(RING_CX, RING_CY, RING_R, ga + halfA, ga + Math.PI * 2 - halfA);
     ctx.strokeStyle = pal.ring;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.lineCap = 'butt';
     ctx.stroke();
 
-    // Golden double-pillar entry chute ||
+    // Delicate inner bright specular line
+    ctx.beginPath();
+    ctx.arc(RING_CX, RING_CY, RING_R - 1.5, ga + halfA, ga + Math.PI * 2 - halfA);
+    ctx.strokeStyle = 'rgba(240, 249, 255, 0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // Molten gold double-pillar entry chute ||
     const flash = engine.gateFlash;
     const gateCol = flash > 0.05 ? '#fef08a' : pal.gate;
 
@@ -373,13 +520,16 @@ export class CoreBreakRenderer {
       const lx = RING_CX - GATE_HALF_W;
       const rx = RING_CX + GATE_HALF_W;
 
-      if (flash > 0.05) {
-        ctx.fillStyle = `rgba(250, 204, 21, ${0.26 * flash})`;
-        ctx.fillRect(lx, topY, GATE_HALF_W * 2, botY - topY);
-      }
+      // Subtle perpetual warm golden lane sheen (brightens on ball entry!)
+      const chuteGrad = ctx.createLinearGradient(0, topY, 0, botY);
+      chuteGrad.addColorStop(0, `rgba(247, 202, 89, ${0.10 + 0.28 * flash})`);
+      chuteGrad.addColorStop(1, `rgba(247, 202, 89, ${0.02 + 0.14 * flash})`);
+      ctx.fillStyle = chuteGrad;
+      ctx.fillRect(lx, topY, GATE_HALF_W * 2, botY - topY);
 
-      ctx.strokeStyle = gateCol;
-      ctx.lineWidth = 2.6 + flash * 1.4;
+      // Soft rail glow
+      ctx.strokeStyle = `rgba(247, 202, 89, ${0.32 + 0.35 * flash})`;
+      ctx.lineWidth = 6.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(lx, topY);
@@ -387,8 +537,17 @@ export class CoreBreakRenderer {
       ctx.moveTo(rx, topY);
       ctx.lineTo(rx, botY);
       ctx.stroke();
+
+      // Crisp golden rails
+      ctx.strokeStyle = gateCol;
+      ctx.lineWidth = 2.6 + flash * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(lx, topY);
+      ctx.lineTo(lx, botY);
+      ctx.moveTo(rx, topY);
+      ctx.lineTo(rx, botY);
+      ctx.stroke();
     } else {
-      // Rotating orbital gate pillars aligned radially to gateAngle
       for (const side of [-1, 1]) {
         const a = ga + side * halfA;
         const c = Math.cos(a);
@@ -413,18 +572,20 @@ export class CoreBreakRenderer {
       const x = b.x - b.w * 0.5;
       const y = b.y - b.h * 0.5;
 
-      // Metallic steel bar fill
-      ctx.fillStyle = '#4e5b6e';
+      // Brushed titanium metallic fill
+      const metal = ctx.createLinearGradient(x, y, x, y + b.h);
+      metal.addColorStop(0, '#8ca8c4');
+      metal.addColorStop(0.35, '#59708a');
+      metal.addColorStop(1, '#2b3a4e');
+      ctx.fillStyle = metal;
       ctx.fillRect(x, y, b.w, b.h);
 
-      // Top & bottom subtle steel bevel highlight
-      ctx.fillStyle = '#7e8fa6';
-      ctx.fillRect(x, y, b.w, 1.3);
-      ctx.fillStyle = '#263040';
-      ctx.fillRect(x, y + b.h - 1.3, b.w, 1.3);
+      // Top bright brushed steel highlight
+      ctx.fillStyle = 'rgba(235, 246, 255, 0.55)';
+      ctx.fillRect(x, y, b.w, 1.2);
 
-      // Segmented steel micro-grooves matching the screenshot's signature segmented bar!
-      ctx.fillStyle = '#18202c';
+      // Precision machined grooves
+      ctx.fillStyle = 'rgba(9, 17, 29, 0.62)';
       if (b.w >= b.h) {
         const seg = 5.5;
         for (let sx = x + seg; sx < x + b.w - 2; sx += seg) {
@@ -446,12 +607,15 @@ export class CoreBreakRenderer {
 
     const dx = Math.cos(engine.aimAngle);
     const dy = Math.sin(engine.aimAngle);
-    const len = 135;
+    const len = 148;
 
     ctx.save();
+    const grad = ctx.createLinearGradient(b.x, b.y, b.x + dx * len, b.y + dy * len);
+    grad.addColorStop(0, 'rgba(247, 202, 89, 0.85)');
+    grad.addColorStop(1, 'rgba(247, 202, 89, 0.05)');
     ctx.setLineDash([4, 6]);
-    ctx.strokeStyle = 'rgba(234, 182, 104, 0.52)';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
     ctx.moveTo(b.x, b.y);
     ctx.lineTo(b.x + dx * len, b.y + dy * len);
@@ -463,20 +627,19 @@ export class CoreBreakRenderer {
   drawBalls(ctx, engine) {
     const balls = engine.balls;
 
-    // 1. Sleek tapered white comet trails
+    // 1. Sleek tapered luminous comet trails
     ctx.lineCap = 'round';
     for (let i = 0; i < MAX_BALLS; i++) {
       const b = balls[i];
       if (!b.active || b.tCount < 2) continue;
 
       const count = b.tCount;
-      // Draw crisp segmented comet tail from oldest to newest
       for (let k = count - 1; k >= 1; k--) {
         const idx0 = (b.tHead - k + TRAIL_LEN) % TRAIL_LEN;
         const idx1 = (b.tHead - k + 1 + TRAIL_LEN) % TRAIL_LEN;
         const frac = 1 - k / count;
-        ctx.strokeStyle = `rgba(226, 236, 248, ${frac * 0.42})`;
-        ctx.lineWidth = Math.max(0.8, BALL_R * 1.1 * frac);
+        ctx.strokeStyle = `rgba(218, 240, 255, ${frac * 0.48})`;
+        ctx.lineWidth = Math.max(0.9, BALL_R * 1.18 * frac);
         ctx.beginPath();
         ctx.moveTo(b.tx[idx0], b.ty[idx0]);
         ctx.lineTo(b.tx[idx1], b.ty[idx1]);
@@ -484,19 +647,17 @@ export class CoreBreakRenderer {
       }
     }
 
-    // 2. Crisp pure-white glowing orb cores
-    // Subtle soft halo pass (lightweight single arc, zero shadowBlur tax!)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    // 2. Crisp pure-white glowing orb cores (batched in 2 fast fill() calls, 0 shadowBlur!)
+    ctx.fillStyle = 'rgba(255, 244, 214, 0.22)';
     ctx.beginPath();
     for (let i = 0; i < MAX_BALLS; i++) {
       const b = balls[i];
       if (!b.active) continue;
-      ctx.moveTo(b.x + BALL_R * 1.75, b.y);
-      ctx.arc(b.x, b.y, BALL_R * 1.75, 0, Math.PI * 2);
+      ctx.moveTo(b.x + BALL_R * 1.9, b.y);
+      ctx.arc(b.x, b.y, BALL_R * 1.9, 0, Math.PI * 2);
     }
     ctx.fill();
 
-    // Pure bright white cores batched in ONE single fill() call!
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     for (let i = 0; i < MAX_BALLS; i++) {
@@ -509,24 +670,37 @@ export class CoreBreakRenderer {
   }
 
   drawPaddleAndFloor(ctx, engine, pal) {
-    // Crisp dark floor horizon line matching screenshot
-    ctx.fillStyle = '#1b2434';
-    ctx.fillRect(10, FLOOR_LINE_Y, WORLD_W - 20, 1.2);
-
     const w = engine.paddleW;
     const h = PADDLE_H;
     const x = engine.paddleX - w * 0.5;
     const y = PADDLE_Y - h * 0.5;
-    const bevel = 4.2;
+    const bevel = 4.6;
 
     ctx.save();
-    // Subtle warm under-glow when catching a ball
-    if (engine.paddleFlash > 0.05) {
-      ctx.fillStyle = `rgba(242, 155, 94, ${0.28 * engine.paddleFlash})`;
-      ctx.fillRect(x - 6, y - 4, w + 12, h + 8);
-    }
+    // Sleek luminous horizon rail + live paddle reflection!
+    const lineGrad = ctx.createLinearGradient(10, 0, WORLD_W - 10, 0);
+    lineGrad.addColorStop(0, 'rgba(166, 210, 238, 0.04)');
+    lineGrad.addColorStop(0.5, 'rgba(166, 210, 238, 0.24)');
+    lineGrad.addColorStop(1, 'rgba(166, 210, 238, 0.04)');
+    ctx.fillStyle = lineGrad;
+    ctx.fillRect(10, FLOOR_LINE_Y, WORLD_W - 20, 1.3);
 
-    // Chamfered 6-sided sleek coral-orange paddle (1:1 reference shape!)
+    // Subtle real-time warm specular reflection beneath paddle on horizon
+    const refl = ctx.createLinearGradient(x - 16, 0, x + w + 16, 0);
+    refl.addColorStop(0, 'rgba(255, 190, 110, 0)');
+    refl.addColorStop(0.5, `rgba(255, 200, 124, ${0.34 + engine.paddleFlash * 0.35})`);
+    refl.addColorStop(1, 'rgba(255, 190, 110, 0)');
+    ctx.fillStyle = refl;
+    ctx.fillRect(Math.max(10, x - 16), FLOOR_LINE_Y - 0.5, Math.min(WORLD_W - 20, w + 32), 2.4);
+
+    // Soft ambient under-glow on paddle (amplifies smoothly on ball catch)
+    const glowAlpha = 0.14 + 0.28 * engine.paddleFlash;
+    ctx.fillStyle = `rgba(255, 174, 98, ${glowAlpha})`;
+    ctx.beginPath();
+    ctx.roundRect(x - 5, y - 3, w + 10, h + 6, 8);
+    ctx.fill();
+
+    // Sculpted 6-sided beveled molten-gold coral paddle
     ctx.beginPath();
     ctx.moveTo(x + bevel, y);
     ctx.lineTo(x + w - bevel, y);
@@ -536,15 +710,19 @@ export class CoreBreakRenderer {
     ctx.lineTo(x, y + h * 0.5);
     ctx.closePath();
 
-    ctx.fillStyle = engine.paddleFlash > 0.25 ? '#ffc28f' : pal.paddle;
+    const pGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    pGrad.addColorStop(0, pal.paddle);
+    pGrad.addColorStop(0.5, engine.paddleFlash > 0.2 ? '#fff0c2' : pal.paddleHi || '#ffd384');
+    pGrad.addColorStop(1, pal.paddle);
+    ctx.fillStyle = pGrad;
     ctx.fill();
 
-    // Subtle crisp top specular edge
-    ctx.strokeStyle = 'rgba(255, 232, 210, 0.55)';
-    ctx.lineWidth = 1.2;
+    // Crisp top metallic specular rim
+    ctx.strokeStyle = 'rgba(255, 248, 232, 0.78)';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(x + bevel + 1, y + 1);
-    ctx.lineTo(x + w - bevel - 1, y + 1);
+    ctx.moveTo(x + bevel + 1, y + 1.1);
+    ctx.lineTo(x + w - bevel - 1, y + 1.1);
     ctx.stroke();
     ctx.restore();
   }
@@ -558,9 +736,9 @@ export class CoreBreakRenderer {
         const eased = 1 - Math.pow(1 - t, 3);
         const r = ring.startR + (ring.endR - ring.startR) * eased;
         ctx.save();
-        ctx.globalAlpha = (1 - t) * 0.85;
+        ctx.globalAlpha = (1 - t) * 0.88;
         ctx.strokeStyle = ring.color;
-        ctx.lineWidth = Math.max(1, 3.2 * (1 - t));
+        ctx.lineWidth = Math.max(1, 3.4 * (1 - t));
         ctx.beginPath();
         ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
         ctx.stroke();
@@ -585,12 +763,14 @@ export class CoreBreakRenderer {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 12px "JetBrains Mono", "SF Mono", Menlo, monospace';
+    ctx.font = '800 12.5px "JetBrains Mono", "SF Mono", Menlo, monospace';
     for (let i = 0; i < MAX_CALLOUTS; i++) {
       const f = this.callouts[i];
       if (!f.active) continue;
       const t = f.life / f.maxLife;
       ctx.globalAlpha = Math.max(0, 1 - t * t);
+      ctx.fillStyle = 'rgba(5, 13, 24, 0.72)';
+      ctx.fillText(f.text, f.x + 1, f.y + 1);
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, f.x, f.y);
     }

@@ -54,25 +54,27 @@ export async function generateCorePoster({
   const pct = ((cleared / Math.max(1, totalBricks)) * 100).toFixed(1);
   const timeText = formatTimeMs(timeMs);
 
-  // 1. Deep Obsidian Space Backdrop
+  // 1. Deep Sapphire-Obsidian Horizon Backdrop
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#070b14');
-  bg.addColorStop(0.5, '#0b1220');
-  bg.addColorStop(1, '#060911');
+  bg.addColorStop(0, '#050d18');
+  bg.addColorStop(0.45, '#0a192c');
+  bg.addColorStop(0.82, '#0f233b');
+  bg.addColorStop(1, '#07111e');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle coral warm ambient glow behind core snapshot
-  const glow = ctx.createRadialGradient(340, 620, 40, 340, 620, 420);
-  glow.addColorStop(0, 'rgba(242, 138, 100, 0.14)');
-  glow.addColorStop(1, 'rgba(242, 138, 100, 0)');
+  // Warm molten solar aura behind core snapshot
+  const glow = ctx.createRadialGradient(340, 620, 40, 340, 620, 440);
+  glow.addColorStop(0, 'rgba(255, 140, 82, 0.18)');
+  glow.addColorStop(0.55, 'rgba(34, 211, 238, 0.08)');
+  glow.addColorStop(1, 'rgba(5, 13, 24, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   // Crisp hairline outer technical frame
   roundRect(ctx, 32, 32, W - 64, H - 64, 24);
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(149, 173, 197, 0.28)';
+  ctx.strokeStyle = 'rgba(206, 230, 252, 0.24)';
   ctx.stroke();
 
   // 2. Top Monospace Header

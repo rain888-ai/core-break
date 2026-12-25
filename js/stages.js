@@ -32,20 +32,24 @@ export const STAGES = [
     splitNodes: 34,
     doubleNodes: 22,
     palette: {
-      top: [244, 134, 98],   // warm terracotta coral
-      mid: [236, 162, 141],  // soft salmon peach
-      bot: [230, 198, 190],  // warm blush cream
-      ring: '#95adc5',
-      gate: '#eab668',
-      paddle: '#f29b5e',
+      top: [255, 92, 76],    // molten vermilion coral
+      mid: [255, 164, 78],   // sunlit amber gold
+      bot: [255, 224, 158],  // warm champagne pearl
+      ring: '#a6d2ee',
+      gate: '#f7ca59',
+      paddle: '#ff9658',
+      paddleHi: '#ffd384',
+      ambientA: 'rgba(255, 138, 76, 0.14)',
+      ambientB: 'rgba(56, 189, 248, 0.10)',
+      swatch: ['#ff5c4c', '#ffa44e', '#ffe09e'],
     },
     shape: 'classic3379',
   },
   {
     id: 'stage-01',
     code: 'STAGE 01',
-    nameZh: '极速入门晶核',
-    nameEn: 'ENTRY CORE',
+    nameZh: '碧海晶核 · 极速入门',
+    nameEn: 'AZURE REEF CORE',
     ranked: false,
     cell: 7.4,
     fillR: 176,
@@ -57,20 +61,24 @@ export const STAGES = [
     splitNodes: 24,
     doubleNodes: 14,
     palette: {
-      top: [248, 152, 108],
-      mid: [242, 182, 148],
-      bot: [235, 214, 198],
-      ring: '#95adc5',
-      gate: '#eab668',
-      paddle: '#f29b5e',
+      top: [34, 211, 238],   // luminous aqua
+      mid: [52, 211, 153],   // seafoam emerald
+      bot: [198, 249, 228],  // misty pearl
+      ring: '#8ee3f5',
+      gate: '#f7ca59',
+      paddle: '#38d3c9',
+      paddleHi: '#a7f3d0',
+      ambientA: 'rgba(34, 211, 238, 0.14)',
+      ambientB: 'rgba(52, 211, 153, 0.10)',
+      swatch: ['#22d3ee', '#34d399', '#c6f9e4'],
     },
     shape: 'circle',
   },
   {
     id: 'stage-06',
     code: 'STAGE 06',
-    nameZh: '双室裂谷矩阵',
-    nameEn: 'TWIN CHAMBER',
+    nameZh: '赤霞双室 · 裂谷矩阵',
+    nameEn: 'CRIMSON TWIN CHAMBER',
     ranked: false,
     cell: 5.8,
     fillR: 181,
@@ -85,20 +93,24 @@ export const STAGES = [
     splitNodes: 34,
     doubleNodes: 20,
     palette: {
-      top: [240, 120, 128],
-      mid: [235, 160, 154],
-      bot: [232, 202, 196],
-      ring: '#93b0cb',
-      gate: '#eab668',
-      paddle: '#f29b5e',
+      top: [244, 68, 102],   // vivid ruby rose
+      mid: [252, 134, 98],   // sunset tangerine
+      bot: [254, 216, 174],  // warm apricot
+      ring: '#a6cde8',
+      gate: '#f7ca59',
+      paddle: '#fb7185',
+      paddleHi: '#fdba74',
+      ambientA: 'rgba(244, 68, 102, 0.14)',
+      ambientB: 'rgba(251, 146, 60, 0.09)',
+      swatch: ['#f44466', '#fc8662', '#fed8ae'],
     },
     shape: 'twin',
   },
   {
     id: 'stage-09',
     code: 'STAGE 09',
-    nameZh: '同心环礁阵列',
-    nameEn: 'CONCENTRIC RINGS',
+    nameZh: '琥珀环礁 · 同心阵列',
+    nameEn: 'AMBER CITADEL RINGS',
     ranked: false,
     cell: 5.5,
     fillR: 182,
@@ -110,20 +122,24 @@ export const STAGES = [
     splitNodes: 38,
     doubleNodes: 22,
     palette: {
-      top: [245, 148, 92],
-      mid: [236, 178, 122],
-      bot: [232, 210, 176],
-      ring: '#95adc5',
-      gate: '#f5bc64',
-      paddle: '#f29b5e',
+      top: [249, 115, 22],   // molten tangerine
+      mid: [250, 204, 21],   // solar gold
+      bot: [254, 243, 199],  // ivory sunlight
+      ring: '#b2d4ec',
+      gate: '#fde047',
+      paddle: '#f59e0b',
+      paddleHi: '#fef08a',
+      ambientA: 'rgba(245, 158, 11, 0.15)',
+      ambientB: 'rgba(56, 189, 248, 0.08)',
+      swatch: ['#f97316', '#facc15', '#fef3c7'],
     },
     shape: 'rings',
   },
   {
     id: 'stage-15',
     code: 'STAGE 15',
-    nameZh: '涡轮旋转闸门',
-    nameEn: 'ORBITAL GATE',
+    nameZh: '极光星环 · 旋转闸门',
+    nameEn: 'POLAR ORBITAL GATE',
     ranked: false,
     cell: 5.8,
     fillR: 178,
@@ -135,20 +151,24 @@ export const STAGES = [
     splitNodes: 36,
     doubleNodes: 22,
     palette: {
-      top: [238, 126, 108],
-      mid: [224, 154, 152],
-      bot: [216, 194, 210],
-      ring: '#8eb6d4',
-      gate: '#f2bd66',
-      paddle: '#f29b5e',
+      top: [56, 189, 248],   // arctic sky sapphire
+      mid: [45, 212, 191],   // glacial mint
+      bot: [224, 247, 250],  // crystal frost
+      ring: '#93d5f6',
+      gate: '#fcd34d',
+      paddle: '#38bdf8',
+      paddleHi: '#99f6e4',
+      ambientA: 'rgba(56, 189, 248, 0.15)',
+      ambientB: 'rgba(45, 212, 191, 0.10)',
+      swatch: ['#38bdf8', '#2dd4bf', '#e0f7fa'],
     },
     shape: 'diamondCore',
   },
   {
     id: 'stage-20',
     code: 'STAGE 20',
-    nameZh: '终极硅核迷宫',
-    nameEn: 'OMEGA WAFER',
+    nameZh: '超新星核 · 终极迷宫',
+    nameEn: 'SUPERNOVA WAFER',
     ranked: false,
     cell: 5.0,
     fillR: 183,
@@ -164,12 +184,16 @@ export const STAGES = [
     splitNodes: 46,
     doubleNodes: 26,
     palette: {
-      top: [246, 118, 86],
-      mid: [236, 152, 130],
-      bot: [226, 194, 186],
-      ring: '#9ab2c9',
-      gate: '#f4ba5e',
-      paddle: '#f29b5e',
+      top: [239, 68, 68],    // flare scarlet
+      mid: [245, 158, 11],   // molten gold
+      bot: [254, 249, 195],  // white-gold core
+      ring: '#b8d7f0',
+      gate: '#fde047',
+      paddle: '#f97316',
+      paddleHi: '#fde68a',
+      ambientA: 'rgba(239, 68, 68, 0.14)',
+      ambientB: 'rgba(245, 158, 11, 0.11)',
+      swatch: ['#ef4444', '#f59e0b', '#fef9c3'],
     },
     shape: 'omega',
   },
@@ -205,11 +229,15 @@ export function sampleBrickColor(palette, normY, normX) {
     c1 = palette.bot;
     k = (t - 0.5) * 2;
   }
-  // Very subtle center radial luminescence like the reference mosaic
-  const centerGlow = Math.max(0, 1 - Math.abs(normX - 0.5) * 1.45) * 9;
-  const r = Math.min(255, c0[0] + (c1[0] - c0[0]) * k + centerGlow);
-  const g = Math.min(255, c0[1] + (c1[1] - c0[1]) * k + centerGlow * 0.8);
-  const b = Math.min(255, c0[2] + (c1[2] - c0[2]) * k + centerGlow * 0.7);
+  // Luminous radial spherical depth — brighter center core, rich saturated rim
+  const dx = (normX - 0.5) * 2;
+  const dy = (t - 0.44) * 2;
+  const dist = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+  const coreLight = Math.pow(1 - dist, 1.8) * 18;
+  const rimShade = dist * 10;
+  const r = Math.max(0, Math.min(255, c0[0] + (c1[0] - c0[0]) * k + coreLight - rimShade * 0.6));
+  const g = Math.max(0, Math.min(255, c0[1] + (c1[1] - c0[1]) * k + coreLight * 0.9 - rimShade * 0.7));
+  const b = Math.max(0, Math.min(255, c0[2] + (c1[2] - c0[2]) * k + coreLight * 0.75 - rimShade * 0.5));
   return rgbStr(r, g, b);
 }
 

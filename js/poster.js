@@ -217,16 +217,16 @@ export async function generateCorePoster({
   ctx.fillText(
     isZh
       ? '0 广告 · 60FPS 满屏暴走弹球 · 实时全服速通榜 · 点开即玩'
-      : 'ZERO ADS · 60FPS 260-BALL SWARM · LIVE GLOBAL SPEEDRUN BOARD',
+      : 'ZERO ADS · 60FPS 360-BALL SWARM · LIVE GLOBAL SPEEDRUN BOARD',
     W / 2,
     1190
   );
 
   // 5. Footer Signature
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#64748b';
+  ctx.fillStyle = '#95adc5';
   ctx.font = '700 22px "JetBrains Mono", monospace';
-  ctx.fillText('CORE / BREAK', 70, 1290);
+  ctx.fillText('rain888-ai.github.io/cb', 70, 1290);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#95adc5';

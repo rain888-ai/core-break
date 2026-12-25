@@ -6,7 +6,7 @@
 import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=9';
 import { CoreBreakEngine } from './engine.js?v=9';
 import { CoreBreakRenderer } from './renderer.js?v=9';
-import { sound } from './audio.js?v=7';
+import { sound } from './audio.js?v=12';
 import { leaderboard } from './leaderboard.js?v=3';
 import { generateCorePoster } from './poster.js?v=4';
 import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=3';
@@ -186,10 +186,25 @@ class CoreBreakApp {
   }
 
   handleLaunch() {
-    sound.unlock();
+    sound.unlock(true);
     sound.playPaddle();
     sound.startBgm();
     $('launchHint').classList.add('fade-out');
+    this.updateSoundButton();
+
+    clearTimeout(this.audioCheckTimer);
+    this.audioCheckTimer = setTimeout(() => {
+      if (!this.engine.launched || this.engine.finished) return;
+      const st = sound.getStatus();
+      this.updateSoundButton(st);
+      if (st.locked) {
+        this.showToast(
+          this.lang === 'zh'
+            ? '轻点一下屏幕或 🔊 即可唤醒游戏音效'
+            : 'Tap screen or 🔊 to enable game audio'
+        );
+      }
+    }, 550);
   }
 
   async handleFinish(summary) {
@@ -609,6 +624,8 @@ class CoreBreakApp {
   }
 
   restartStage() {
+    clearTimeout(this.audioCheckTimer);
+    sound.unlock(true);
     sound.stopBgm();
     $('resultModal').classList.add('hidden');
     $('stageModal').classList.add('hidden');
@@ -618,6 +635,7 @@ class CoreBreakApp {
     this.engine.loadStage(this.currentStage);
     this.syncStageHeader();
     this.syncHud(true);
+    this.updateSoundButton();
     leaderboard.startRunSession().then(() => this.refreshLiveTag());
   }
 
@@ -627,9 +645,11 @@ class CoreBreakApp {
   }
 
   bindEvents() {
+    sound.onStateChange((st) => this.updateSoundButton(st));
+
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.engine.finished || this.isPaused) return;
-      sound.unlock();
+      sound.unlock(false);
       this.isPointerDown = true;
       this.activePointerId = e.pointerId;
       try {
@@ -650,8 +670,8 @@ class CoreBreakApp {
       if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
       this.isPointerDown = false;
       this.activePointerId = null;
+      sound.unlock(true);
       if (!this.engine.launched && !this.engine.finished && !this.isPaused) {
-        sound.unlock();
         this.engine.launch();
       }
     };
@@ -674,7 +694,7 @@ class CoreBreakApp {
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') this.keysHeld.right = true;
       if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter') {
         e.preventDefault();
-        sound.unlock();
+        sound.unlock(true);
         this.engine.launch();
       }
     });
@@ -704,6 +724,17 @@ class CoreBreakApp {
     $('btnLeaderboard').addEventListener('click', () => this.openLeaderboard('daily'));
     $('btnRestart').addEventListener('click', () => this.requestRestart());
     $('btnSound').addEventListener('click', () => {
+      // If user wanted sound ON but a strict mobile browser left AudioContext suspended,
+      // tapping 🔊 wakes & rebuilds audio cleanly instead of accidentally muting it!
+      const st = sound.getStatus();
+      if (!sound.muted && st.locked && this.engine.launched) {
+        sound.unlock(true);
+        sound.playPaddle();
+        sound.startBgm();
+        this.updateSoundButton();
+        this.showToast(this.lang === 'zh' ? '🔊 游戏音效已唤醒' : '🔊 Game audio enabled');
+        return;
+      }
       sound.toggleMute();
       this.updateSoundButton();
     });
@@ -765,8 +796,12 @@ class CoreBreakApp {
     });
   }
 
-  updateSoundButton() {
-    $('btnSound').textContent = sound.muted ? '🔇' : '🔊';
+  updateSoundButton(status = sound.getStatus()) {
+    const btn = $('btnSound');
+    if (!btn) return;
+    btn.textContent = sound.muted ? '🔇' : '🔊';
+    const needsWake = Boolean(this.engine && this.engine.launched && !this.engine.finished && status.locked);
+    btn.classList.toggle('needs-unlock', needsWake);
   }
 
   applyLanguage() {

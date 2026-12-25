@@ -231,7 +231,7 @@ export async function generateCorePoster({
     host.endsWith('.vercel.app') ||
     (!host.endsWith('.run.app') && !host.endsWith('github.io') && host !== 'localhost' && host !== '127.0.0.1')
       ? host
-      : 'rain888-ai.github.io/cb';
+      : 'r9cb.pages.dev';
   ctx.textAlign = 'left';
   ctx.fillStyle = '#95adc5';
   ctx.font = '700 22px "JetBrains Mono", monospace';

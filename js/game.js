@@ -317,7 +317,7 @@ class CoreBreakApp {
       host.endsWith('.vercel.app') ||
       (!host.endsWith('.run.app') && !host.endsWith('github.io') && host !== 'localhost' && host !== '127.0.0.1')
         ? window.location.origin
-        : 'https://rain888-ai.github.io/cb';
+        : 'https://r9cb.pages.dev';
 
     if (this.lang === 'en') {
       const rankLine = rank ? `🏆 Ranked #${rank} globally today!\n` : '';

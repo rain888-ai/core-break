@@ -18,7 +18,7 @@
   <meta name="twitter:image" content="https://r9cb.pages.dev/og-card.png?v=3" />
   <meta name="theme-color" content="#071324" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071324'/%3E%3Ccircle cx='32' cy='30' r='22' fill='none' stroke='%23a6d2ee' stroke-width='3'/%3E%3Ccircle cx='32' cy='29' r='16' fill='%23ff9658'/%3E%3Crect x='22' y='54' width='20' height='4' rx='2' fill='%23f7ca59'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=12" />
+  <link rel="stylesheet" href="./style.css?v=13" />
 </head>
 <body>
   <div class="ambient-backdrop" aria-hidden="true"></div>
@@ -167,42 +167,28 @@
     </div>
   </div>
 
-  <!-- Hall-of-Fame Live Global Leaderboard Modal -->
+  <!-- Minimalist Global Leaderboard Modal (All-Time First) -->
   <div class="modal-backdrop hidden" id="boardModal" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
     <div class="modal-card board-card">
-      <div class="board-spotlight" aria-hidden="true"></div>
-
       <div class="modal-head board-head">
-        <div class="board-title-wrap">
-          <div class="board-emblem" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5v1A3.5 3.5 0 0 0 6.5 12H7M17 6h2.5A1.5 1.5 0 0 1 21 7.5v1A3.5 3.5 0 0 1 17.5 12H17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-              <path d="M12 14v4m-4 2h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div>
-            <h2 id="boardTitle">CORE / BREAK 全服排行榜</h2>
-            <p class="modal-sub" id="boardMeta">● 实时全服 · STAGE 12 加载中...</p>
-          </div>
+        <div>
+          <h2 id="boardTitle">全服排行榜</h2>
+          <p class="modal-sub" id="boardMeta">● 实时全服 · STAGE 12 加载中...</p>
         </div>
         <button id="btnCloseBoard" class="btn-close" type="button" aria-label="Close">✕</button>
       </div>
 
       <div class="board-tabs" role="tablist">
-        <button class="board-tab active" data-tab="daily" id="tabDaily" type="button">今日榜</button>
-        <button class="board-tab" data-tab="all" id="tabAll" type="button">总榜</button>
-        <button class="board-tab" data-tab="speed" id="tabSpeed" type="button">清零速通</button>
+        <button class="board-tab active" data-tab="all" id="tabAll" type="button">全服总榜</button>
+        <button class="board-tab" data-tab="daily" id="tabDaily" type="button">今日榜</button>
+        <button class="board-tab" data-tab="speed" id="tabSpeed" type="button">速通榜</button>
         <button class="board-tab" data-tab="local" id="tabLocal" type="button">本机</button>
       </div>
 
       <div class="me-strip hidden" id="boardMeStrip">
-        <div class="me-strip-left">
-          <span class="me-badge" id="boardMeBadge">ME</span>
-          <div class="me-strip-meta">
-            <strong id="boardMeRank">--</strong>
-            <span id="boardMeGap">--</span>
-          </div>
+        <div class="me-strip-meta">
+          <strong id="boardMeRank">--</strong>
+          <span id="boardMeGap">--</span>
         </div>
         <button id="btnBoardRename" class="btn-rename-sm" type="button">改名</button>
       </div>
@@ -213,9 +199,6 @@
       </div>
 
       <div class="board-scroll" id="boardScroll">
-        <!-- Elevated Top-3 Champion Podium -->
-        <div class="podium-grid hidden" id="boardPodium"></div>
-        <!-- Rank #4+ Detailed List -->
         <div class="board-list" id="boardList"></div>
       </div>
     </div>
@@ -232,6 +215,6 @@
       window.CORE_BREAK_API_BASE = 'https://core-break-662767115249.us-east1.run.app';
     }
   </script>
-  <script type="module" src="./js/game.js?v=12"></script>
+  <script type="module" src="./js/game.js?v=13"></script>
 </body>
 </html>

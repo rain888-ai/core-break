@@ -15,8 +15,8 @@ import {
   PADDLE_H,
   FLOOR_LINE_Y,
   sampleBrickColor,
-} from './stages.js?v=9';
-import { MAX_BALLS, BALL_R, TRAIL_LEN } from './engine.js?v=9';
+} from './stages.js?v=13';
+import { MAX_BALLS, BALL_R, TRAIL_LEN } from './engine.js?v=13';
 
 const MAX_SPARKS = 180;
 const MAX_PULSES = 24;

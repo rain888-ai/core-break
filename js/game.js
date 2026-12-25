@@ -3,40 +3,15 @@
 // 60 FPS Zero-Reflow HUD · Smooth 1:1 Touch/Mouse/Keyboard · Live Global Board · X Poster
 // ============================================================================
 
-import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=9';
-import { CoreBreakEngine } from './engine.js?v=9';
-import { CoreBreakRenderer } from './renderer.js?v=9';
-import { sound } from './audio.js?v=12';
+import { STAGES, STAGE_BY_ID, WORLD_W, I18N } from './stages.js?v=13';
+import { CoreBreakEngine } from './engine.js?v=13';
+import { CoreBreakRenderer } from './renderer.js?v=13';
+import { sound } from './audio.js?v=13';
 import { leaderboard } from './leaderboard.js?v=3';
 import { generateCorePoster } from './poster.js?v=4';
 import { formatTimeMs, getBeijingDateKey } from './shared-validator.js?v=3';
 
 const $ = (id) => document.getElementById(id);
-
-const CROWN_SVG =
-  '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2Zm0-2L5 7l5 4 2-6 2 6 5-4 2 9H3Z"/></svg>';
-
-function getAvatarInitial(name) {
-  const clean = String(name || '').replace(/^@+/, '').trim();
-  if (!clean) return '?';
-  const ch = Array.from(clean)[0];
-  return ch.toUpperCase();
-}
-
-function getAvatarGradient(name) {
-  const palettes = [
-    'linear-gradient(145deg, #22d3ee, #0284c7)',
-    'linear-gradient(145deg, #ff8b4d, #e11d48)',
-    'linear-gradient(145deg, #34d399, #059669)',
-    'linear-gradient(145deg, #f7ca59, #d97706)',
-    'linear-gradient(145deg, #38bdf8, #1d4ed8)',
-    'linear-gradient(145deg, #fb7185, #ea580c)',
-  ];
-  let hash = 0;
-  const s = String(name || 'player');
-  for (let i = 0; i < s.length; i++) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
-  return palettes[hash % palettes.length];
-}
 
 class CoreBreakApp {
   constructor() {
@@ -86,7 +61,8 @@ class CoreBreakApp {
     this.lastHudTenth = -1;
     this.restartConfirmUntil = 0;
     this.toastTimer = null;
-    this.activeBoardTab = 'daily';
+    this.audioCheckTimer = null;
+    this.activeBoardTab = 'all';
 
     this.lastSummary = null;
     this.lastSubmitRes = null;
@@ -106,6 +82,7 @@ class CoreBreakApp {
   }
 
   boot() {
+    sound.tryAutoStartOnEntry();
     leaderboard.flushPendingQueue().catch(() => {});
     leaderboard.startRunSession().then(() => this.refreshLiveTag());
     this.startLoop();
@@ -208,7 +185,7 @@ class CoreBreakApp {
   }
 
   async handleFinish(summary) {
-    sound.stopBgm();
+    sound.setAmbientIdle();
     if (summary.won) sound.playWin();
     else sound.playLose();
 
@@ -258,19 +235,20 @@ class CoreBreakApp {
     if (!summary.ranked || !res) return;
     const chip = $('resRankChip');
     const hint = $('resClaimHint');
+    const topRank = res.allRank || res.dailyRank;
+    const nextTgt = res.allNextTarget || res.dailyNextTarget;
 
-    if (res.mode === 'live' && res.dailyRank) {
-      chip.textContent = this.lang === 'zh' ? `今日第 ${res.dailyRank} 名` : `Today #${res.dailyRank}`;
-      if (res.dailyRank === 1) {
-        hint.textContent = this.lang === 'zh' ? '👑 你已是当前全服榜一！' : '👑 You hold #1 on the global board!';
-      } else if (res.dailyNextTarget) {
-        const tgt = res.dailyNextTarget;
+    if (res.mode === 'live' && topRank) {
+      chip.textContent = this.lang === 'zh' ? `全服第 ${topRank} 名` : `Global #${topRank}`;
+      if (topRank === 1) {
+        hint.textContent = this.lang === 'zh' ? '👑 你已是当前全服总榜第一！' : '👑 You hold #1 All-Time globally!';
+      } else if (nextTgt) {
         hint.textContent =
           this.lang === 'zh'
-            ? `上一名 @${tgt.name}：${tgt.won ? `清零 ${formatTimeMs(tgt.timeMs)}` : `${tgt.cleared} 块`}`
-            : `Next @${tgt.name}: ${tgt.won ? `Cleared ${formatTimeMs(tgt.timeMs)}` : `${tgt.cleared} bricks`}`;
+            ? `上一名 @${nextTgt.name}：${nextTgt.won ? `清零 ${formatTimeMs(nextTgt.timeMs)}` : `${nextTgt.cleared} 块`}`
+            : `Next @${nextTgt.name}: ${nextTgt.won ? `Cleared ${formatTimeMs(nextTgt.timeMs)}` : `${nextTgt.cleared} bricks`}`;
       } else {
-        hint.textContent = this.lang === 'zh' ? '已实时收录全服速通榜' : 'Synced live globally';
+        hint.textContent = this.lang === 'zh' ? '已实时收录全服总榜' : 'Synced live globally';
       }
     } else if (res.mode === 'live' && !res.claimed) {
       chip.textContent = this.lang === 'zh' ? '待填昵称上榜' : 'Enter name';
@@ -438,8 +416,8 @@ class CoreBreakApp {
     this.restartStage();
   }
 
-  // Hall-of-Fame Live Global Leaderboard Modal
-  async openLeaderboard(tab = 'daily') {
+  // Minimalist Live Global Leaderboard Modal (Defaults to All-Time Global First)
+  async openLeaderboard(tab = 'all') {
     this.isPaused = true;
     this.activeBoardTab = tab;
     $('boardModal').classList.remove('hidden');
@@ -460,43 +438,10 @@ class CoreBreakApp {
     });
   }
 
-  renderPodiumSlot(rank, row) {
-    const slot = document.createElement('div');
-    if (!row) {
-      slot.className = `podium-slot rank-${rank} empty`;
-      slot.innerHTML = `
-        <span class="podium-rank-tag">#${rank}</span>
-        <div class="podium-avatar">?</div>
-        <div class="podium-name">${this.lang === 'zh' ? '虚位以待' : 'OPEN SLOT'}</div>
-        <div class="podium-score">----</div>
-        <span class="podium-meta">${this.lang === 'zh' ? '等你冲榜' : 'CLAIM IT'}</span>
-      `;
-      return slot;
-    }
-
-    const pct = Math.min(100, (Number(row.cleared || 0) / 3379) * 100);
-    slot.className = `podium-slot rank-${rank}${row.isMe ? ' is-me' : ''}`;
-    slot.style.animationDelay = `${rank === 1 ? 0 : rank === 2 ? 0.05 : 0.09}s`;
-    const scoreMain = row.won ? formatTimeMs(row.timeMs) : String(row.cleared || 0);
-    const metaLabel = row.won ? '★ CLEAR' : `${pct.toFixed(1)}%`;
-
-    slot.innerHTML = `
-      ${rank === 1 ? `<div class="podium-crown">${CROWN_SVG}</div>` : ''}
-      <span class="podium-rank-tag">#${rank}</span>
-      <div class="podium-avatar">${this.escapeHtml(getAvatarInitial(row.name))}</div>
-      <div class="podium-name" title="${this.escapeHtml(row.name)}">${this.escapeHtml(row.name)}${row.isMe ? (this.lang === 'zh' ? ' · 我' : ' · YOU') : ''}</div>
-      <div class="podium-score">${scoreMain}</div>
-      <span class="podium-meta${row.won ? ' won' : ''}">${metaLabel}</span>
-    `;
-    return slot;
-  }
-
   async loadBoardTab(tab) {
-    const podiumEl = $('boardPodium');
     const listEl = $('boardList');
     const c = this.t();
-    podiumEl.classList.add('hidden');
-    podiumEl.innerHTML = '';
+    listEl.classList.add('is-empty');
     listEl.innerHTML = `<div class="board-empty">${
       this.lang === 'zh' ? '同步全服数据中...' : 'Loading live ranks...'
     }</div>`;
@@ -507,25 +452,26 @@ class CoreBreakApp {
     const modeBadge = data.mode === 'live' ? c.liveTag : c.localTag;
     const shortDate = String(data.dateKey || '').slice(5);
     $('boardMeta').textContent =
-      this.lang === 'zh'
-        ? `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} 局 · 清零 ${data.totalClears || 0}`
-        : `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} runs · ${data.totalClears || 0} clears`;
+      tab === 'all' || tab === 'speed'
+        ? this.lang === 'zh'
+          ? `${modeBadge} · STAGE 12 · 共 ${data.rows ? data.rows.length : 0} 人上榜`
+          : `${modeBadge} · STAGE 12 · ${data.rows ? data.rows.length : 0} ranked`
+        : this.lang === 'zh'
+          ? `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} 局 · 清零 ${data.totalClears || 0}`
+          : `${modeBadge} · ${shortDate} · ${data.totalRuns || 0} runs · ${data.totalClears || 0} clears`;
 
     const meStrip = $('boardMeStrip');
-    const meBadge = $('boardMeBadge');
     if (data.me && data.me.claimed && data.me.rank && tab !== 'local') {
       meStrip.classList.remove('hidden');
-      if (meBadge) meBadge.textContent = `#${data.me.rank}`;
       $('boardMeRank').textContent =
         this.lang === 'zh'
-          ? `第 ${data.me.rank} 名 · @${data.me.nickname}`
-          : `#${data.me.rank} · @${data.me.nickname}`;
+          ? `我的排名 · 第 ${data.me.rank} 名 (@${data.me.nickname})`
+          : `My Rank · #${data.me.rank} (@${data.me.nickname})`;
       $('boardMeGap').textContent = data.me.won
-        ? `★ 100% CLEARED · ${formatTimeMs(data.me.timeMs)}`
-        : `${data.me.cleared} / 3379 · PEAK ${String(data.me.peakBalls).padStart(3, '0')} BALLS`;
+        ? `100% CLEAR · ${formatTimeMs(data.me.timeMs)} · ${data.me.peakBalls} 球`
+        : `${data.me.cleared} / 3379 · ${data.me.peakBalls} 球`;
     } else if (leaderboard.getNickname() && tab !== 'local') {
       meStrip.classList.remove('hidden');
-      if (meBadge) meBadge.textContent = getAvatarInitial(leaderboard.getNickname());
       $('boardMeRank').textContent = `@${leaderboard.getNickname()}`;
       $('boardMeGap').textContent =
         this.lang === 'zh' ? '完成 STAGE 12 即可入榜' : 'Finish Stage 12 to enter ranks';
@@ -534,60 +480,34 @@ class CoreBreakApp {
     }
 
     if (!data.rows || data.rows.length === 0) {
+      listEl.classList.add('is-empty');
       listEl.innerHTML = `<div class="board-empty">${tab === 'speed' ? c.noSpeedYet : c.noRowsYet}</div>`;
       return;
     }
 
-    // 1. Render Olympic Top-3 Champion Podium (#2 Left, #1 Elevated Center, #3 Right)
-    const top1 = data.rows[0] || null;
-    const top2 = data.rows[1] || null;
-    const top3 = data.rows[2] || null;
-    podiumEl.innerHTML = '';
-    podiumEl.appendChild(this.renderPodiumSlot(2, top2));
-    podiumEl.appendChild(this.renderPodiumSlot(1, top1));
-    podiumEl.appendChild(this.renderPodiumSlot(3, top3));
-    podiumEl.classList.remove('hidden');
-
-    // 2. Render Rank #4+ with Monogram Avatar Badges & Inline Clear Progress Bars
+    listEl.classList.remove('is-empty');
     listEl.innerHTML = '';
-    const restRows = data.rows.slice(3);
-    if (restRows.length === 0) {
-      const invite = document.createElement('div');
-      invite.className = 'board-empty';
-      invite.style.padding = '16px 12px';
-      const hasOpenPodium = data.rows.length < 3;
-      invite.textContent =
-        this.lang === 'zh'
-          ? hasOpenPodium
-            ? '前三甲还有空位 · 甩链接给好友一起来抢榜！'
-            : '前三甲已就位 · 甩链接给好友一起来卷全服榜！'
-          : hasOpenPodium
-            ? 'Open podium spots left · Challenge friends to claim Top 3!'
-            : 'Top 3 podium is live · Share with friends to fill the hall!';
-      listEl.appendChild(invite);
-      return;
-    }
 
-    restRows.forEach((row, idx) => {
+    data.rows.forEach((row) => {
       const el = document.createElement('div');
-      el.className = `board-row${row.isMe ? ' is-me' : ''}`;
-      el.style.animationDelay = `${Math.min(idx * 0.03, 0.25)}s`;
+      el.className = `board-row${row.rank === 1 ? ' top-1-row' : ''}${row.isMe ? ' is-me' : ''}`;
 
+      const rankClass = row.rank <= 3 ? ` rank-${row.rank}` : '';
       const pct = Math.min(100, (Number(row.cleared || 0) / 3379) * 100);
       const sub = row.won
-        ? `★ 100% CLEAR · PEAK ${String(row.peakBalls || 1).padStart(3, '0')} BALLS`
-        : `${pct.toFixed(1)}% · PEAK ${String(row.peakBalls || 1).padStart(3, '0')} BALLS · ${formatTimeMs(row.timeMs)}`;
+        ? this.lang === 'zh'
+          ? `${row.peakBalls || 1} 球峰值 · 100% 清零`
+          : `${row.peakBalls || 1} peak balls · 100% clear`
+        : this.lang === 'zh'
+          ? `${pct.toFixed(1)}% · ${row.peakBalls || 1} 球 · ${formatTimeMs(row.timeMs)}`
+          : `${pct.toFixed(1)}% · ${row.peakBalls || 1} balls · ${formatTimeMs(row.timeMs)}`;
 
       el.innerHTML = `
-        <div class="rank-num">#${row.rank}</div>
-        <div class="row-avatar" style="background:${getAvatarGradient(row.name)}">${this.escapeHtml(getAvatarInitial(row.name))}</div>
+        <div class="rank-num${rankClass}">${row.rank}</div>
         <div class="row-main">
           <div class="row-name-line">
             <span class="row-name">${this.escapeHtml(row.name)}</span>
             ${row.isMe ? `<span class="me-pill">${this.lang === 'zh' ? '我' : 'YOU'}</span>` : ''}
-          </div>
-          <div class="row-bar-track">
-            <div class="row-bar-fill${row.won ? ' won' : ''}" style="width:${pct.toFixed(1)}%"></div>
           </div>
           <div class="row-sub">${this.escapeHtml(sub)}</div>
         </div>
@@ -626,7 +546,7 @@ class CoreBreakApp {
   restartStage() {
     clearTimeout(this.audioCheckTimer);
     sound.unlock(true);
-    sound.stopBgm();
+    sound.setAmbientIdle();
     $('resultModal').classList.add('hidden');
     $('stageModal').classList.add('hidden');
     $('boardModal').classList.add('hidden');
@@ -721,16 +641,14 @@ class CoreBreakApp {
       if (e.target === $('stageModal')) this.closeStagesModal();
     });
 
-    $('btnLeaderboard').addEventListener('click', () => this.openLeaderboard('daily'));
+    $('btnLeaderboard').addEventListener('click', () => this.openLeaderboard('all'));
     $('btnRestart').addEventListener('click', () => this.requestRestart());
     $('btnSound').addEventListener('click', () => {
-      // If user wanted sound ON but a strict mobile browser left AudioContext suspended,
-      // tapping 🔊 wakes & rebuilds audio cleanly instead of accidentally muting it!
       const st = sound.getStatus();
-      if (!sound.muted && st.locked && this.engine.launched) {
+      if (!sound.muted && st.locked) {
         sound.unlock(true);
         sound.playPaddle();
-        sound.startBgm();
+        sound.setBgmMode(this.engine.launched && !this.engine.finished ? 'play' : 'idle');
         this.updateSoundButton();
         this.showToast(this.lang === 'zh' ? '🔊 游戏音效已唤醒' : '🔊 Game audio enabled');
         return;
@@ -753,7 +671,7 @@ class CoreBreakApp {
     $('btnPlayAgain').addEventListener('click', () => this.restartStage());
     $('btnResBoard').addEventListener('click', () => {
       $('resultModal').classList.add('hidden');
-      this.openLeaderboard('daily');
+      this.openLeaderboard('all');
     });
 
     $('btnCloseBoard').addEventListener('click', () => this.closeLeaderboard());

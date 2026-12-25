@@ -1,11 +1,12 @@
 // ============================================================================
-// 《CORE / BREAK》 — Bulletproof Mobile/iOS/WKWebView Self-Healing Audio Engine
-// Fixes intermittent silent playback on iOS Safari, X WKWebView, Android & Desktop:
-// 1. HTMLAudioElement silent WAV media-session activator (bypasses iOS mute switch in WKWebView)
-// 2. navigator.audioSession.type = 'playback' (iOS 17+ native playback session)
-// 3. Frozen currentTime / zombie AudioContext watchdog (auto-recreates dead WebKit contexts!)
-// 4. Full gesture unlock matrix (touchstart/touchend/pointerdown/pointerup/mousedown/click/keydown)
-// 5. Warm master lowpass + DynamicsCompressor limiter (zero clipping at 360 simultaneous balls!)
+// 《CORE / BREAK》 — Instant-On Self-Healing Audio Engine (v13)
+// 1. Attempts zero-touch autoplay immediately on page open (Desktop & permissive WebViews)
+// 2. On iOS Safari / X SFSafariViewController (where Apple blocks 0-touch autoplay):
+//    ignites on the VERY FIRST millisecond of touchstart/pointerdown (before ball release!)
+// 3. Bit-exact 0.5s looping silent PCM WAV keeps iOS AVAudioSession in Media Playback mode
+//    so Web Audio plays loud & clear EVEN WHEN the iPhone side Ring/Silent switch is ON!
+// 4. Zombie AudioContext clock watchdog auto-rebuilds stuck WebKit contexts cleanly
+// 5. Continuous two-tier BGM: calm ambient pulse in lobby/aim -> energetic swarm pulse in play
 // ============================================================================
 
 const LYDIAN_SCALE_HZ = [
@@ -23,7 +24,7 @@ const LYDIAN_SCALE_HZ = [
   1567.98, // G6
 ];
 
-// Warm dark-ambient sci-fi pulse progression (C2 -> A1 -> F1 -> G1)
+// Minimalist warm sci-fi pulse progression (C2 -> A1 -> F1 -> G1)
 const BGM_BASS_MIDI = [
   36, 0, 48, 0, 36, 0, 43, 0,
   33, 0, 45, 0, 33, 0, 40, 0,
@@ -38,12 +39,42 @@ const BGM_ARP_MIDI = [
   55, 0, 62, 0, 59, 0, 67, 0,
 ];
 
-// Minimal valid 44-byte silent mono 8kHz PCM WAV (unlocks iOS WKWebView playback session!)
-const SILENT_WAV_DATA_URI =
-  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-
 function midiToHz(m) {
   return 440 * Math.pow(2, (m - 69) / 12);
+}
+
+// Build a bit-exact digital-silence 0.5s 8kHz mono 16-bit PCM WAV Blob URL in memory.
+// Looping this silent HTMLAudioElement holds iOS AVAudioSessionCategoryPlayback open so
+// Web Audio SFX & BGM play out loud even if the physical iPhone Silent Switch is turned ON!
+function createSilentKeepAliveUrl() {
+  try {
+    const sampleRate = 8000;
+    const numSamples = 4000; // 0.5s
+    const dataSize = numSamples * 2; // 16-bit mono PCM (all zeros = pure silence)
+    const buf = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buf);
+    const writeStr = (off, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+    };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true); // PCM chunk size
+    view.setUint16(20, 1, true);  // Linear PCM
+    view.setUint16(22, 1, true);  // 1 channel (mono)
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataSize, true);
+    // Remaining bytes are already zero-initialized (bit-exact 0x0000 silence)
+    const blob = new Blob([buf], { type: 'audio/wav' });
+    return URL.createObjectURL(blob);
+  } catch {
+    return 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  }
 }
 
 class CoreAudio {
@@ -52,13 +83,14 @@ class CoreAudio {
     this.master = null;
     this.filter = null;
     this.compressor = null;
-    this.htmlAudio = null;
-    this.htmlAudioUnlocked = false;
+    this.keepAliveEl = null;
+    this.keepAliveUrl = null;
     this.unlocked = false;
+    this.hasPlayedWelcome = false;
     this.muted = localStorage.getItem('cb_muted') === '1';
     this.pageHidden = typeof document !== 'undefined' ? Boolean(document.hidden) : false;
 
-    // Watchdog to detect iOS WKWebView "zombie" AudioContext (state='running' yet currentTime frozen at 0)
+    // Watchdog to detect iOS WebKit "zombie" AudioContext (state='running' yet currentTime frozen)
     this.lastObservedAudioTime = -1;
     this.lastObservedWallMs = 0;
     this.needsRebuild = false;
@@ -68,39 +100,51 @@ class CoreAudio {
     this.noteCursor = 0;
     this.onStateChangeCb = null;
 
+    // Continuous BGM engine: 'idle' (soft ambient groove on entry) vs 'play' (active swarm rhythm)
     this.bgmRunning = false;
+    this.bgmMode = 'idle';
     this.bgmTimer = null;
     this.bgmStep = 0;
-    this.swarmIntensity = 0; // 0..1 based on active balls
+    this.swarmIntensity = 0;
 
     if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         this.pageHidden = Boolean(document.hidden);
-        if (!this.ctx) return;
         if (this.pageHidden) {
-          this.ctx.suspend().catch(() => {});
+          this.pauseKeepAlive();
+          if (this.ctx) this.ctx.suspend().catch(() => {});
         } else if (!this.muted) {
-          this.resumeOrScheduleRebuild();
+          this.startKeepAlive();
+          if (this.ctx) this.resumeOrScheduleRebuild();
         }
         this.emitStateChange();
       });
 
-      // Handle bfcache return & app-switch refocus (common in X in-app browser!)
       window.addEventListener('pageshow', () => {
         this.pageHidden = Boolean(document.hidden);
-        if (!this.muted && this.ctx) this.resumeOrScheduleRebuild();
-      });
-      window.addEventListener('focus', () => {
-        this.pageHidden = Boolean(document.hidden);
-        if (!this.muted && this.ctx) this.resumeOrScheduleRebuild();
+        if (!this.muted && !this.pageHidden) {
+          this.startKeepAlive();
+          if (this.ctx) this.resumeOrScheduleRebuild();
+        }
       });
 
-      // Full gesture unlock matrix across iOS Safari, X WKWebView, Android Chrome & Desktop
-      // Critical: include touchend + pointerup + click (trusted user-activation events on mobile!)
+      window.addEventListener('focus', () => {
+        this.pageHidden = Boolean(document.hidden);
+        if (!this.muted && !this.pageHidden && this.ctx) {
+          this.resumeOrScheduleRebuild();
+        }
+      });
+
+      // Ignite audio on the VERY FIRST touch/pointer/click/key anywhere on the page
       const onGesture = (e) => {
-        const isActivationRelease =
+        const isRelease =
           e.type === 'touchend' || e.type === 'pointerup' || e.type === 'click' || e.type === 'keydown';
-        this.unlock(isActivationRelease);
+        const wasLocked = this.getStatus().locked;
+        this.unlock(isRelease);
+        // Play a soft subtle crystalline ignition tone on the very first unlock so entry feels alive!
+        if (wasLocked && !this.hasPlayedWelcome && !this.muted) {
+          this.playSoftEntryChime();
+        }
       };
       for (const evt of [
         'touchstart',
@@ -138,35 +182,41 @@ class CoreAudio {
     };
   }
 
-  // Promote iOS/WKWebView audio session to Media Playback via real HTMLAudioElement + AudioSession API
-  primeMediaSession(forceReplay = false) {
+  // Keep iOS / X SFSafariViewController in Playback audio session so silent switch doesn't mute Web Audio
+  startKeepAlive() {
     try {
       if (typeof navigator !== 'undefined' && navigator.audioSession) {
         navigator.audioSession.type = 'playback';
       }
     } catch {}
 
-    if (this.muted || (this.htmlAudioUnlocked && !forceReplay)) return;
+    if (this.muted || this.pageHidden) return;
     try {
-      if (!this.htmlAudio) {
+      if (!this.keepAliveEl) {
+        if (!this.keepAliveUrl) this.keepAliveUrl = createSilentKeepAliveUrl();
         const el = new Audio();
-        el.src = SILENT_WAV_DATA_URI;
+        el.src = this.keepAliveUrl;
+        el.loop = true;
         el.preload = 'auto';
+        el.muted = false;
         el.playsInline = true;
         el.setAttribute('playsinline', '');
         el.setAttribute('webkit-playsinline', '');
-        el.volume = 0.01;
-        this.htmlAudio = el;
+        this.keepAliveEl = el;
       }
-      const p = this.htmlAudio.play();
-      if (p && typeof p.then === 'function') {
-        p.then(() => {
-          this.htmlAudioUnlocked = true;
-        }).catch(() => {});
-      } else {
-        this.htmlAudioUnlocked = true;
+      if (this.keepAliveEl.paused) {
+        const p = this.keepAliveEl.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
       }
     } catch {}
+  }
+
+  pauseKeepAlive() {
+    if (this.keepAliveEl && !this.keepAliveEl.paused) {
+      try {
+        this.keepAliveEl.pause();
+      } catch {}
+    }
   }
 
   // Detect iOS WebKit zombie AudioContext where hardware clock stops advancing
@@ -185,7 +235,6 @@ class CoreAudio {
       this.needsRebuild = false;
       return true;
     }
-    // If > 480ms of wall time elapsed with zero AudioContext clock movement -> zombie context!
     if (nowMs - this.lastObservedWallMs > 480) {
       this.needsRebuild = true;
       this.unlocked = false;
@@ -215,6 +264,13 @@ class CoreAudio {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
 
+    // Set playback audio session BEFORE instantiating AudioContext (required on iOS 17+ Safari!)
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+
     let ctx;
     try {
       ctx = new AC({ latencyHint: 'interactive' });
@@ -222,13 +278,11 @@ class CoreAudio {
       ctx = new AC();
     }
 
-    // Gentle 7.5kHz warmth lowpass removes harsh digital edge during 360-ball storms
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 7500;
     filter.Q.value = 0.5;
 
-    // Master dynamics limiter keeps volume rich & punchy with ZERO clipping!
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.value = -11;
     compressor.knee.value = 20;
@@ -237,7 +291,7 @@ class CoreAudio {
     compressor.release.value = 0.12;
 
     const master = ctx.createGain();
-    master.gain.value = this.muted ? 0 : 0.95;
+    master.gain.value = this.muted ? 0 : 0.96;
 
     master.connect(filter);
     filter.connect(compressor);
@@ -293,13 +347,54 @@ class CoreAudio {
       });
   }
 
+  // Called immediately at page load (boot) — starts BGM automatically wherever browser permits,
+  // and arms the engine so the very first thumb touch on iOS ignites sound in <10ms!
+  tryAutoStartOnEntry() {
+    this.bgmRunning = true;
+    this.bgmMode = 'idle';
+    if (this.muted || this.pageHidden) {
+      this.emitStateChange();
+      return;
+    }
+
+    this.startKeepAlive();
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    if (ctx.state === 'running') {
+      this.unlocked = true;
+      this.scheduleBgmTick(true);
+      this.emitStateChange();
+      return;
+    }
+
+    // Attempt immediate autoplay resume (succeeds automatically on Desktop Chrome/Edge/Android with MEI)
+    ctx
+      .resume()
+      .then(() => {
+        if (this.ctx === ctx && ctx.state === 'running') {
+          this.unlocked = true;
+          this.needsRebuild = false;
+          this.lastObservedAudioTime = ctx.currentTime;
+          this.lastObservedWallMs = performance.now();
+          this.scheduleBgmTick(true);
+        }
+        this.emitStateChange();
+      })
+      .catch(() => {
+        this.emitStateChange();
+      });
+
+    // Keep scheduler armed so the instant state flips to 'running' on first touch, BGM plays!
+    this.scheduleBgmTick(false);
+  }
+
   // Must be called synchronously inside user gesture handlers
   unlock(isTrustedRelease = false) {
     if (this.pageHidden) return this.ctx;
 
-    this.primeMediaSession(isTrustedRelease && !this.unlocked);
+    if (!this.muted) this.startKeepAlive();
 
-    // If previous context became zombie/closed/interrupted, cleanly recreate inside this fresh gesture!
     if (
       this.ctx &&
       (this.needsRebuild ||
@@ -321,14 +416,14 @@ class CoreAudio {
             this.needsRebuild = false;
             this.lastObservedAudioTime = ctx.currentTime;
             this.lastObservedWallMs = performance.now();
-            if (this.bgmRunning && !this.bgmTimer) this.scheduleBgmTick(true);
+            if (this.bgmRunning) this.scheduleBgmTick(true);
           }
           this.emitStateChange();
         })
         .catch(() => {});
     }
 
-    // Play a 1-sample silent buffer on gesture until hardware reaches confirmed 'running'
+    // Play a 1-sample silent Web Audio buffer synchronously in the gesture to wake iOS hardware
     if (!this.unlocked || ctx.state !== 'running') {
       try {
         const buf = ctx.createBuffer(1, 1, 22050);
@@ -343,6 +438,7 @@ class CoreAudio {
         };
         if (ctx.state === 'running') {
           this.unlocked = true;
+          if (this.bgmRunning) this.scheduleBgmTick(true);
           this.emitStateChange();
         }
       } catch {}
@@ -367,16 +463,21 @@ class CoreAudio {
     localStorage.setItem('cb_muted', this.muted ? '1' : '0');
 
     if (!this.muted) {
+      this.startKeepAlive();
       this.unlock(true);
       if (this.master && this.ctx) {
         this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.master.gain.setTargetAtTime(0.95, this.ctx.currentTime, 0.015);
+        this.master.gain.setTargetAtTime(0.96, this.ctx.currentTime, 0.015);
       }
       this.playPaddle();
-      if (this.bgmRunning && !this.bgmTimer) this.scheduleBgmTick(true);
-    } else if (this.master && this.ctx) {
-      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+      this.bgmRunning = true;
+      this.scheduleBgmTick(true);
+    } else {
+      this.pauseKeepAlive();
+      if (this.master && this.ctx) {
+        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015);
+      }
     }
 
     this.emitStateChange();
@@ -387,15 +488,29 @@ class CoreAudio {
     this.swarmIntensity = Math.max(0, Math.min(1, (balls - 1) / 60));
   }
 
+  setBgmMode(mode) {
+    this.bgmMode = mode === 'play' ? 'play' : 'idle';
+    if (!this.bgmRunning) {
+      this.bgmRunning = true;
+      this.scheduleBgmTick(true);
+    }
+  }
+
   startBgm() {
     this.unlock(true);
-    if (this.bgmRunning) {
-      if (!this.bgmTimer) this.scheduleBgmTick(true);
-      return;
-    }
+    this.bgmMode = 'play';
     this.bgmRunning = true;
-    this.bgmStep = 0;
     this.scheduleBgmTick(true);
+  }
+
+  // Smoothly return to calm lobby ambient instead of harsh dead silence between runs
+  setAmbientIdle() {
+    this.bgmMode = 'idle';
+    this.swarmIntensity = 0;
+    if (!this.bgmRunning) {
+      this.bgmRunning = true;
+      this.scheduleBgmTick(false);
+    }
   }
 
   stopBgm() {
@@ -425,31 +540,32 @@ class CoreAudio {
         }
       }
       this.bgmStep = (this.bgmStep + 1) % 32;
-      const stepMs = Math.round(205 - this.swarmIntensity * 34);
-      this.bgmTimer = setTimeout(fireStep, stepMs);
+      const baseMs = this.bgmMode === 'play' ? 205 - this.swarmIntensity * 34 : 260;
+      this.bgmTimer = setTimeout(fireStep, Math.round(baseMs));
     };
 
-    if (immediate) {
-      this.bgmTimer = setTimeout(fireStep, 30);
-    } else {
-      const stepMs = Math.round(205 - this.swarmIntensity * 34);
-      this.bgmTimer = setTimeout(fireStep, stepMs);
-    }
+    const delay = immediate ? 20 : this.bgmMode === 'play' ? 190 : 240;
+    this.bgmTimer = setTimeout(fireStep, delay);
   }
 
   playBgmStep(step) {
     const t = this.ctx.currentTime;
+    const isPlay = this.bgmMode === 'play';
     const bMidi = BGM_BASS_MIDI[step];
     if (bMidi) {
-      const f = midiToHz(bMidi);
-      this.tone(f, 'triangle', t, 0.17, 0.115);
-      this.tone(f * 2, 'sine', t, 0.095, 0.048);
+      // Calm atmospheric bass in idle, punchy driving bass in active play
+      if (isPlay || step % 4 === 0) {
+        const f = midiToHz(bMidi);
+        this.tone(f, 'triangle', t, isPlay ? 0.17 : 0.24, isPlay ? 0.12 : 0.085);
+        this.tone(f * 2, 'sine', t, 0.10, isPlay ? 0.05 : 0.032);
+      }
     }
 
     const aMidi = BGM_ARP_MIDI[step];
-    if (aMidi && (step % 4 === 0 || this.swarmIntensity > 0.14)) {
+    if (aMidi && (step % 4 === 0 || (isPlay && this.swarmIntensity > 0.14))) {
       const f = midiToHz(aMidi);
-      this.tone(f, 'sine', t, 0.12, 0.048 + this.swarmIntensity * 0.025);
+      const g = isPlay ? 0.052 + this.swarmIntensity * 0.025 : 0.045;
+      this.tone(f, 'sine', t, isPlay ? 0.12 : 0.18, g);
     }
   }
 
@@ -479,7 +595,6 @@ class CoreAudio {
     osc.stop(t0 + dur + 0.02);
   }
 
-  // Run an SFX immediately when running, or queue right after resume resolves (never drops launch SFX!)
   withRunningContext(fn) {
     if (this.muted || this.pageHidden) return;
     const ctx = this.ensureContext();
@@ -498,6 +613,17 @@ class CoreAudio {
         }
       })
       .catch(() => {});
+  }
+
+  // Subtle crystalline 2-note ignition chime on very first screen touch
+  playSoftEntryChime() {
+    this.withRunningContext((ctx) => {
+      if (this.hasPlayedWelcome) return;
+      this.hasPlayedWelcome = true;
+      const t = ctx.currentTime;
+      this.tone(523.25, 'sine', t, 0.14, 0.14);
+      this.tone(783.99, 'triangle', t + 0.045, 0.22, 0.13);
+    });
   }
 
   // Crisp ASMR Lydian crystal-marimba chime — lush & musical even at 360 balls!
@@ -556,7 +682,6 @@ class CoreAudio {
     this.withRunningContext((ctx) => {
       const t = ctx.currentTime;
       if (kind === 'double') {
-        // Euphoric sub-punch + shimmering aqua crystal arpeggio!
         this.tone(130.81, 'sine', t, 0.18, 0.28, 82);
         [523.25, 783.99, 1046.5, 1567.98].forEach((f, i) => {
           this.tone(f, 'triangle', t + i * 0.03, 0.22, 0.28);
